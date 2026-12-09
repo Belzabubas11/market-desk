@@ -536,8 +536,13 @@ $("#saveSettings").onclick = async () => {
 };
 
 loadHistory().then(async () => {
-  const s = await (await fetch("/api/settings")).json();
-  if (!s.has_key) setStatus("Tip: add your free Gemini key in ⚙ Settings.");
+  const [s, dm] = await Promise.all([
+    fetch("/api/settings").then((r) => r.json()),
+    fetch("/api/demo").then((r) => r.json()).catch(() => ({})),
+  ]);
+  if (dm.demo && !dm.ai) { setHist(true); setStatus("Public demo: new AI analysis is off. Open any saved report under History →"); }
+  else if (dm.demo) setHist(true);
+  else if (!s.has_key) setStatus("Tip: add your free Gemini key in ⚙ Settings.");
 });
 
 /* ticker search: all NYSE/Nasdaq (SEC list) + other exchanges via Yahoo */

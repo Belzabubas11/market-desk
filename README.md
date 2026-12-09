@@ -5,7 +5,7 @@ A web app that turns public filings into an analyst-style view of a company: rea
 capital allocation, peer comparison and health scores. Around it: a scored stock screener, SEC insider trades,
 U.S. House members' trades, metals and a price-signal tool. Free data sources only.
 
-**Live demo:** _coming soon_ (read-only snapshot; the free server sleeps when idle, the first load can take about a minute)
+**Live demo:** https://market-desk-l6tu.onrender.com (read-only snapshot; the free server sleeps when idle, the first load can take about a minute)
 
 ## What it does
 
