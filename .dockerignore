@@ -1,0 +1,7 @@
+.venv
+data
+**/__pycache__
+stock_analyser/cache
+stock_analyser/research
+*.log
+.git

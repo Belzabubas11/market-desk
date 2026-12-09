@@ -1,0 +1,9 @@
+# local data: your keys (config.json), uploads, crawler caches. Never publish.
+data/
+.venv/
+__pycache__/
+*.pyc
+stock_analyser/cache/
+stock_analyser/research/
+*.log
+.env

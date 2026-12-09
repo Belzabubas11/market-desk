@@ -1,0 +1,10 @@
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+httpx>=0.27
+google-genai>=1.0
+yfinance>=0.2.50
+beautifulsoup4>=4.12
+pypdf>=5.0
+pandas
+requests

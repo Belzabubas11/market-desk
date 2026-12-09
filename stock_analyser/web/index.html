@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Price signals · Stock Analyser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="drawings.js"></script>
+<script src="earnings.js"></script>
+<script src="earnstats.js"></script>
+<style>
+:root {
+  --bg: #04070c; --panel: #0b1420; --panel-2: #132235; --border: rgba(94,234,212,.12); --border-2: rgba(120,210,230,.22);
+  --text: #e6f3f7; --text-2: #93a9b8; --muted: #5d7385;
+  --accent: #22d3ee; --accent-soft: rgba(34,211,238,.14);
+  --up: #34f5a0; --up-soft: rgba(52,245,160,.13); --down: #ff4d6d; --down-soft: rgba(255,77,109,.14);
+  --amber: #f5b544; --earn: #a78bfa; --earn-soft: rgba(167,139,250,.16); --gold: #facc15; --gold-soft: rgba(250,204,21,.14); --grid: rgba(255,255,255,.04); --shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+:root[data-theme="light"] {
+  --bg: #f4f6fa; --panel: #ffffff; --panel-2: #f7f9fc; --border: #e3e8f0; --border-2: #d3dae6;
+  --text: #121826; --text-2: #4a5568; --muted: #8a94a8;
+  --accent: #2563eb; --accent-soft: rgba(37,99,235,.09);
+  --up: #0f9f6e; --up-soft: rgba(15,159,110,.10); --down: #dc3c46; --down-soft: rgba(220,60,70,.09);
+  --amber: #c27c0e; --earn: #7c3aed; --earn-soft: rgba(124,58,237,.10); --gold: #ca8a04; --gold-soft: rgba(202,138,4,.12); --grid: rgba(0,0,0,.05); --shadow: 0 10px 30px rgba(20,30,60,.08);
+}
+:root { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-feature-settings: "tnum"; }
+button, input, select { font: inherit; color: inherit; }
+
+/* ---------- top bar ---------- */
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; padding: 12px 24px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.01em; font-size: 15px; white-space: nowrap; cursor: pointer; }
+.logo { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), #8b5cf6); display: grid; place-items: center; }
+.logo svg { width: 18px; height: 18px; }
+.topbar .top-search { flex: 1; max-width: 560px; display: none; }
+body.has-result .topbar .top-search { display: flex; }
+.icon-btn { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: 36px; height: 36px; display: grid; place-items: center; cursor: pointer; color: var(--text-2); }
+.icon-btn:hover { color: var(--text); border-color: var(--border-2); }
+.spacer { flex: 1; }
+
+/* ---------- command bar ---------- */
+.cmd { position: relative; display: flex; align-items: center; background: var(--panel); border: 1px solid var(--border-2);
+  border-radius: 14px; transition: border-color .15s, box-shadow .15s; }
+.cmd:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.cmd svg { margin-left: 14px; color: var(--muted); flex: none; }
+.cmd input { flex: 1; background: none; border: 0; outline: 0; padding: 12px 12px; font-size: 15px; min-width: 0; }
+.cmd input::placeholder { color: var(--muted); }
+.cmd .go { margin: 5px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; padding: 8px 16px; cursor: pointer; }
+.cmd .go:hover { filter: brightness(1.1); }
+.hero .cmd { border-radius: 18px; }
+.hero .cmd input { font-size: 20px; padding: 18px 14px; }
+.hero .cmd .go { padding: 12px 22px; border-radius: 13px; font-size: 15px; }
+
+/* ---------- hero ---------- */
+.hero { max-width: 760px; margin: 7vh auto 0; padding: 0 24px; text-align: center; }
+body.has-result .hero, body.loading .hero, body.has-result .home-cal, body.loading .home-cal { display: none; }
+.home-cal { max-width: 1240px; margin: 36px auto 40px; padding: 0 24px; }
+.cal-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+.cal-ctrl select, .cal-q, .cal-date input { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 5px 9px; font-size: 12px; outline: 0; color: var(--text); }
+.cal-ctrl select:focus, .cal-q:focus, .cal-date input:focus { border-color: var(--accent); }
+.cal-q { width: 190px; }
+.cal-date { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); font-weight: 600; }
+.cal-date.on input { border-color: var(--accent); background: var(--accent-soft); }
+.cal-count { margin-left: auto; color: var(--muted); font-size: 12px; }
+.cal-count b { color: var(--text); }
+.cal-table td { padding: 9px 14px; }
+.cal-table th.sortable { cursor: pointer; }
+.cal-table th:not(.sortable) { cursor: default; }
+.cal-co { display: flex; flex-direction: column; text-align: left; line-height: 1.3; }
+.cal-co b { font-size: 13px; }
+.cal-co span { color: var(--muted); font-size: 12px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-table td:nth-child(2) { text-align: left; }
+.cal-table th:nth-child(2) { text-align: left; }
+.xpill { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--panel-2); color: var(--text-2); border: 1px solid var(--border); }
+.xpill.nyse { color: #60a5fa; border-color: rgba(96,165,250,.35); }
+.xpill.nasdaq { color: #34d399; border-color: rgba(52,211,153,.35); }
+.tpill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.tpill.pre { background: rgba(245,181,68,.14); color: var(--amber); }
+.tpill.post { background: var(--earn-soft); color: var(--earn); }
+.cap-cell { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.capbar { width: 70px; height: 5px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.capbar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.cal-go { padding: 4px 10px; }
+.cal-day h4 { margin: 0; padding: 12px 18px 6px; font-size: 13px; }
+.cal-day h4 .muted { font-weight: 500; margin-left: 6px; }
+.vt { display: flex; flex-direction: column; line-height: 1.25; align-items: flex-end; }
+.vt b { font-size: 14px; }
+.vt-s { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.vt-s.ok { color: var(--up); }
+.vt .nd { font-size: 9px; color: var(--amber); margin-left: 2px; font-family: Inter, sans-serif; }
+.cal-slots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--border); }
+.cal-slots .lbl { font-size: 12px; font-weight: 600; color: var(--text-2); margin-right: 4px; }
+.cal-slots button { background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font: 600 12px "JetBrains Mono", monospace; color: var(--text-2); cursor: pointer; }
+.cal-slots button i { font-style: normal; color: var(--muted); font-weight: 500; margin-left: 3px; }
+.cal-slots button:hover { color: var(--text); border-color: var(--border-2); }
+.cal-slots button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.cal-slots button.on i { color: var(--accent); }
+.cal-foot { color: var(--muted); font-size: 11px; margin: 0; padding: 10px 18px 14px; }
+.hero h1 { font-size: 44px; line-height: 1.1; letter-spacing: -.03em; margin: 0 0 14px; font-weight: 800; }
+.hero h1 span { background: linear-gradient(90deg, var(--accent), #8b5cf6 60%, var(--up)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero p.lead { color: var(--text-2); font-size: 16px; margin: 0 auto 34px; max-width: 580px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
+.chip { background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; cursor: pointer; color: var(--text-2); font-weight: 500; font-size: 13px; }
+.chip:hover { color: var(--text); border-color: var(--accent); }
+.chips-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-top: 28px; }
+
+/* ---------- rules ---------- */
+.rules { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; color: var(--text-2); font-size: 13px; }
+.rule { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; }
+.rule input, .rule select { background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 3px 6px; width: 64px; text-align: right; outline: 0; }
+.rule select { width: auto; text-align: left; }
+.rule input:focus, .rule select:focus { border-color: var(--accent); }
+.result-rules { justify-content: flex-start; margin: 0; }
+
+/* ---------- loading ---------- */
+.loading-view { display: none; max-width: 520px; margin: 18vh auto 0; padding: 0 24px; }
+body.loading .loading-view { display: block; }
+.load-card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 28px; box-shadow: var(--shadow); }
+.load-card h2 { margin: 0 0 4px; font-size: 20px; }
+.load-card .sub { color: var(--muted); margin-bottom: 20px; }
+.bar { height: 4px; border-radius: 4px; background: var(--panel-2); overflow: hidden; margin-bottom: 20px; }
+.bar i { display: block; height: 100%; width: 35%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), #8b5cf6); animation: slide 1.2s ease-in-out infinite; }
+@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; color: var(--text-2); font-size: 13px; }
+.steps li .dot { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; margin-top: 1px; background: var(--up-soft); color: var(--up); font-size: 11px; }
+.steps li.active { color: var(--text); }
+.steps li.active .dot { background: var(--accent-soft); }
+.steps li.active .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+
+/* ---------- results ---------- */
+.results { display: none; max-width: 1400px; margin: 0 auto; padding: 24px; }
+body.has-result:not(.loading) .results { display: block; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 32px; margin-bottom: 20px; }
+.head .ttl { display: flex; align-items: center; gap: 14px; }
+.avatar { width: 52px; height: 52px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border); display: grid; place-items: center; font-weight: 800; font-size: 16px; color: var(--accent); }
+.head h2 { margin: 0; font-size: 26px; letter-spacing: -.02em; line-height: 1.15; }
+.head .meta { color: var(--muted); font-size: 13px; }
+.price { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+.chg { font-weight: 600; font-size: 14px; margin-left: 8px; }
+.pos { color: var(--up); } .neg { color: var(--down); }
+.head .facts { display: flex; gap: 28px; margin-left: auto; }
+.fact .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.fact .v { font-weight: 600; font-size: 15px; }
+
+.period { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; }
+.period .lbl { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.period .seg button { padding: 5px 11px; }
+.period .custom { display: none; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.period.is-custom .custom { display: inline-flex; }
+.period .custom input { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; font: 500 12px Inter, sans-serif; color: var(--text); outline: 0; }
+.period .custom input:focus { border-color: var(--accent); }
+.period .info { color: var(--muted); font-size: 12px; margin-left: auto; }
+.exitbar .inputs { display: none; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--text-2); width: 100%; }
+.exitbar.is-trade .inputs { display: flex; }
+.exitbar .inputs label { display: inline-flex; align-items: center; gap: 5px; }
+.exitbar .inputs .grp { display: inline-flex; align-items: center; gap: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 5px 9px; }
+.exitbar .inputs .grp b { color: var(--text); font-weight: 600; }
+.exitbar .inputs input { width: 52px; background: var(--panel); border: 1px solid var(--border-2); border-radius: 7px; padding: 2px 6px; text-align: right; outline: 0; font: 600 12px "JetBrains Mono", monospace; color: var(--text); }
+.exitbar .inputs input:focus { border-color: var(--accent); }
+.exits { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 6px; }
+.pill.stop { background: var(--down-soft); color: var(--down); }
+.pill.bear { background: rgba(245,181,68,.15); color: var(--amber); }
+.pill.big { background: var(--down); color: #fff; }
+.pill.be { background: var(--panel-2); color: var(--text); border: 1px solid var(--border-2); }
+.pill.prof { background: var(--up-soft); color: var(--up); }
+.exitbar .mv-steps { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.exitbar .mv-step { display: inline-flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 2px 4px 2px 8px; }
+.exitbar .mv-step.bad { border-color: var(--down); }
+.exitbar .mv-step button, .exitbar .mv-add { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; padding: 0 4px; }
+.exitbar .mv-step button:hover, .exitbar .mv-add:hover { color: var(--text); }
+.exitbar .mv-add { border: 1px dashed var(--border-2); border-radius: 8px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+.exitbar .grp.off .mv-steps { opacity: .4; pointer-events: none; }
+.exitbar input[type=checkbox] { width: auto; accent-color: var(--accent); }
+.pill.open { background: var(--accent-soft); color: var(--accent); }
+.gbar i.neg { background: var(--down); }
+.period .info b { color: var(--text); font-weight: 600; }
+.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; }
+.kpi .k { color: var(--muted); font-size: 12px; font-weight: 500; }
+.kpi .v { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin-top: 4px; }
+.kpi .s { color: var(--muted); font-size: 12px; }
+.kpi .k.hit { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.hit-in { display: inline-flex; align-items: center; background: var(--panel-2); border: 1px solid var(--border-2); border-radius: 8px; padding: 0 6px; }
+.hit-in:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.hit-in input { width: 46px; background: none; border: 0; outline: 0; padding: 3px 2px; text-align: right; font: 600 13px "JetBrains Mono", monospace; color: var(--text); -moz-appearance: textfield; }
+.hit-in input::-webkit-outer-spin-button, .hit-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.hit-in span { color: var(--muted); font-size: 12px; font-weight: 600; }
+.hit-chips { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.hit-chips button { background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.hit-chips button:hover { color: var(--text); border-color: var(--border-2); }
+.hit-chips button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; margin-bottom: 16px; overflow: hidden; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.card-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.card-head .hint { color: var(--muted); font-size: 12px; }
+.seg { display: inline-flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 2px; }
+.seg button { background: none; border: 0; padding: 4px 10px; border-radius: 7px; color: var(--text-2); cursor: pointer; font-size: 12px; font-weight: 600; }
+.seg button svg { display: block; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.chart-wrap { position: relative; height: 520px; }
+#chart { position: absolute; inset: 0 0 0 48px; }
+.draw-tools { position: absolute; left: 0; top: 0; bottom: 0; width: 48px; border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; z-index: 4; background: var(--panel); }
+.draw-tools button { width: 34px; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; display: grid; place-items: center; position: relative; }
+.draw-tools button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.draw-tools button.on { background: var(--accent-soft); color: var(--accent); }
+.draw-tools button:disabled { opacity: .3; cursor: default; }
+.draw-tools .sep { width: 24px; height: 1px; background: var(--border); margin: 4px 0; }
+.draw-tools button[data-tip]:hover::after { content: attr(data-tip); position: absolute; left: 42px; top: 50%; transform: translateY(-50%); white-space: nowrap; background: var(--text); color: var(--bg); font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 6px; pointer-events: none; z-index: 10; }
+#drawLayer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
+#drawLayer.drawing-mode { pointer-events: all; }
+#drawLayer .drawing { pointer-events: auto; cursor: move; }
+#drawLayer .hline { cursor: ns-resize; }
+#drawLayer .hit { pointer-events: stroke; }
+#drawLayer .ln { pointer-events: none; }
+#drawLayer .box { fill-opacity: .14; }
+#drawLayer .edge { stroke-width: 1; pointer-events: none; }
+#drawLayer .arrow { stroke-width: 1.5; pointer-events: none; }
+#drawLayer .head, #drawLayer .lblbg, #drawLayer text { pointer-events: none; }
+#drawLayer .lblbg { fill-opacity: .92; }
+#drawLayer text { fill: #fff; font: 600 12px "JetBrains Mono", monospace; }
+#drawLayer .lbl2 { font-weight: 400; font-size: 11px; opacity: .9; }
+#drawLayer .handle { fill: var(--panel); stroke: var(--accent); stroke-width: 2; display: none; cursor: grab; }
+#drawLayer .drawing.sel .handle, #drawLayer .drawing:hover .handle { display: block; }
+#drawLayer .drawing.sel .ln { stroke-width: 2.5; }
+#drawLayer.drawing-mode .drawing { pointer-events: none; }
+.legend { position: absolute; left: 62px; top: 10px; z-index: 3; pointer-events: none; font-size: 12px; color: var(--text-2); display: flex; gap: 12px; flex-wrap: wrap; }
+.legend b { color: var(--text); font-weight: 600; }
+.key { display: flex; gap: 16px; align-items: center; color: var(--text-2); font-size: 12px; }
+.key i { display: inline-block; width: 0; height: 0; margin-right: 6px; vertical-align: middle; }
+.key .ku { border: 5px solid transparent; border-bottom: 8px solid var(--up); border-top: 0; }
+.key .kd { border: 5px solid transparent; border-top: 8px solid var(--down); border-bottom: 0; }
+
+/* ---------- detail story ---------- */
+.story { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: 0; padding: 18px; }
+.step { background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+.step .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.step .lbl i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.step .date { font-size: 18px; font-weight: 700; margin: 6px 0 8px; }
+.step .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--text-2); }
+.step .row b { color: var(--text); font-weight: 600; }
+.arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 14px; min-width: 120px; }
+.arrow .big { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.arrow .line { width: 100%; height: 2px; background: var(--border-2); position: relative; margin: 6px 0; }
+.arrow .line::after { content: ""; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left: 7px solid var(--border-2); }
+.arrow .small { color: var(--muted); font-size: 12px; }
+
+/* ---------- table ---------- */
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: right; font-weight: 600; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; user-select: none; position: sticky; top: 0; background: var(--panel); }
+th:first-child, td:first-child { text-align: left; }
+th:hover { color: var(--text); }
+th .arr { opacity: .7; margin-left: 3px; }
+td { text-align: right; padding: 11px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+tbody tr { cursor: pointer; transition: background .1s; }
+tbody tr:hover { background: var(--panel-2); }
+tbody tr.sel { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.gain-cell { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.gbar { width: 90px; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.gbar i { display: block; height: 100%; border-radius: 3px; background: var(--up); }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.pill.ok { background: var(--down-soft); color: var(--down); }
+.pill.run { background: var(--accent-soft); color: var(--accent); }
+.est { color: var(--amber); cursor: help; margin-left: 3px; }
+.btn { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 12px; color: var(--text-2); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { color: var(--text); border-color: var(--border-2); }
+
+.method { color: var(--text-2); font-size: 13px; padding: 16px 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.method h4 { margin: 0 0 4px; color: var(--text); font-size: 13px; }
+.method p { margin: 0; }
+
+/* ---------- earnings ---------- */
+#earnLayer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+.ebadge { pointer-events: auto; cursor: pointer; }
+.ebadge .ecirc { stroke: var(--panel); stroke-width: 2; }
+.ebadge .etxt { fill: #fff; font: 700 10px Inter, sans-serif; pointer-events: none; }
+.ebadge.beat .ecirc { fill: var(--up); }
+.ebadge.miss .ecirc { fill: var(--down); }
+.ebadge.na .ecirc { fill: var(--muted); }
+.ebadge.upcoming .ecirc { fill: var(--panel); stroke: var(--text-2); stroke-dasharray: 3 2; stroke-width: 1.5; }
+.ebadge.upcoming .etxt { fill: var(--text-2); }
+.ebadge .ering { fill: none; stroke: var(--earn); stroke-width: 2.5; display: none; }
+.ebadge.linked .ering { display: block; }
+.ebadge .estem { stroke: var(--earn); stroke-width: 1; stroke-dasharray: 4 3; display: none; pointer-events: none; }
+.ebadge.linked .estem { display: block; opacity: .55; }
+.ebadge.focus .estem { display: block; opacity: 1; stroke: var(--accent); }
+.ebadge.focus .ering { display: block; stroke: var(--accent); animation: pulse 0.8s infinite; }
+.ebadge:hover .ecirc { stroke: var(--text); }
+.ebadge.compact .ecirc { r: 3.5; stroke-width: 0; }
+.ebadge.compact .etxt { display: none; }
+.ebadge.compact .ering { r: 6.5; stroke-width: 2; }
+.earn-tip { position: absolute; z-index: 8; display: none; width: 300px; background: var(--panel); border: 1px solid var(--border-2); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); pointer-events: none; font-size: 12px; }
+.et-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.et-sub { color: var(--muted); margin: 2px 0 10px; }
+.et-grid { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; color: var(--text-2); }
+.et-grid b { text-align: right; color: var(--text); font-weight: 600; }
+.et-grid i { font-style: normal; font-weight: 500; }
+.et-link { margin-top: 10px; padding: 7px 9px; border-radius: 8px; background: var(--earn-soft); color: var(--text); border-left: 3px solid var(--earn); }
+.muted { color: var(--muted); }
+.epill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; border: 0; }
+.epill.beat { background: var(--up-soft); color: var(--up); }
+.epill.miss { background: var(--down-soft); color: var(--down); }
+.epill.up { background: var(--accent-soft); color: var(--accent); }
+.epill.linked { background: var(--earn-soft); color: var(--earn); cursor: pointer; font-family: inherit; }
+button.epill.linked:hover { outline: 1px solid var(--earn); }
+.etable td .sub { color: var(--muted); font-size: 11px; }
+.etable tr.linked { box-shadow: inset 3px 0 0 var(--earn); }
+.etable tr.upcoming td { color: var(--text-2); }
+.estats { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.estat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; min-width: 150px; }
+.estat .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.estat .v { font-size: 18px; font-weight: 700; margin-top: 2px; }
+.estat .s { color: var(--muted); font-size: 12px; }
+.takeaways { margin: 0 18px; padding: 14px 16px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--border); font-size: 13.5px; color: var(--text-2); }
+.takeaways p { margin: 0 0 6px; padding-left: 16px; position: relative; }
+.takeaways p:last-child { margin-bottom: 0; }
+.takeaways p::before { content: ""; position: absolute; left: 2px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.takeaways b { color: var(--text); }
+.wk-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 14px 18px; }
+.wk-tiles .estat { min-width: 0; }
+.streak { display: flex; gap: 3px; margin: 6px 0 2px; }
+.streak i { font-style: normal; font-size: 12px; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; }
+.streak i.u { background: var(--up-soft); color: var(--up); }
+.streak i.d { background: var(--down-soft); color: var(--down); }
+.wk-charts { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; padding: 0 18px 14px; }
+.wk-chart { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 12px 6px; min-width: 0; }
+.wk-title { font-weight: 600; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
+.wk-legend { margin-left: auto; display: inline-flex; gap: 12px; align-items: center; color: var(--text-2); font-weight: 500; font-size: 12px; }
+.wk-legend i { display: inline-block; vertical-align: middle; margin-right: 4px; }
+.lg-bar { width: 8px; height: 12px; border-radius: 2px; background: linear-gradient(var(--up) 50%, var(--down) 50%); }
+.lg-line { width: 16px; height: 2px; background: var(--text); }
+.lg-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.lg-dot.e { background: var(--earn); }
+.wk-svg { width: 100%; }
+.wk-svg svg { display: block; }
+.wk-ax { fill: var(--muted); font: 11px Inter, sans-serif; }
+.wk-tip { position: fixed; z-index: 50; display: none; background: var(--panel); border: 1px solid var(--border-2); border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.55; box-shadow: var(--shadow); pointer-events: none; color: var(--text-2); }
+.wk-tip b { color: var(--text); }
+.gtable td .sub { color: var(--muted); font-size: 11px; }
+.wk-foot { color: var(--muted); font-size: 12px; margin: 0; padding: 12px 18px 16px; }
+@media (max-width: 1200px) { .wk-tiles { grid-template-columns: repeat(3, 1fr); } .wk-charts { grid-template-columns: 1fr; } }
+.star { color: var(--gold); margin-right: 2px; }
+.epill.rec { background: var(--gold-soft); color: var(--gold); }
+.recs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.lg-sq { width: 10px; height: 10px; border-radius: 2px; background: var(--accent); opacity: .55; }
+.lg-sq.gold { background: var(--gold); opacity: 1; }
+.lg-line.ni { background: var(--text); }
+.wk-charts.one { grid-template-columns: 1fr; }
+.wk-title .seg button { font-size: 11px; padding: 3px 8px; }
+.gtable tr.gsec td { background: var(--panel-2); color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; padding: 7px 14px; text-align: left; cursor: default; }
+.gtable tbody tr.gsec:hover { background: var(--panel-2); }
+.ebadge .estar { fill: var(--gold); stroke: var(--panel); stroke-width: 1; display: none; pointer-events: none; }
+.ebadge.record .estar { display: block; }
+.ebadge.compact .estar { transform: translateY(8px) scale(.7); }
+.estrip { margin: 0 18px 18px; padding: 12px 14px; border-radius: 12px; background: var(--earn-soft); border-left: 3px solid var(--earn); display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: 13px; }
+.estrip .t { font-weight: 700; color: var(--earn); }
+.key .ke { border: 5px solid transparent; border-bottom: 8px solid var(--earn); border-top: 0; }
+.key .kE { display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: var(--up); color: #fff; font-size: 9px; font-weight: 700; font-style: normal; margin-right: 6px; border: 0; vertical-align: middle; }
+.toggle-btn { background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--text-2); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.toggle-btn.on { background: var(--earn-soft); border-color: var(--earn); color: var(--earn); }
+
+.error-box { display: none; max-width: 560px; margin: 24px auto 0; background: var(--down-soft); border: 1px solid var(--down); color: var(--text); border-radius: 12px; padding: 12px 16px; }
+.empty { padding: 40px; text-align: center; color: var(--muted); }
+
+@media (max-width: 1200px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 1000px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .story { grid-template-columns: 1fr; gap: 10px; }
+  .arrow { padding: 6px 0; }
+  .method { grid-template-columns: 1fr; }
+  .head .facts { margin-left: 0; }
+  .hero h1 { font-size: 32px; }
+}
+.fund-btn { align-self: center; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); border-radius: 10px; padding: 7px 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.fund-btn:hover { filter: brightness(1.2); }
+.embed .brand { display: none; }
+.embed .hero { margin-top: 4vh; }
+.cmd .go { color: #04070c; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand" onclick="goHome()">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-9"/><path d="M14 7h6v6"/></svg></div>
+    Stock Analyser
+  </div>
+  <form class="top-search cmd" onsubmit="submitCmd(event, 'cmdTop')">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="cmdTop" placeholder="Analyse AMZN" autocomplete="off" spellcheck="false">
+    <button class="go">Analyse</button>
+  </form>
+  <div class="spacer"></div>
+  <button class="icon-btn" title="Toggle light / dark" onclick="toggleTheme()">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+</header>
+
+<section class="hero">
+  <h1>Find the volume spikes<br><span>that moved the price.</span></h1>
+  <p class="lead">Type a ticker. Every daily candle since IPO is scanned for green days where volume jumped 250% or more, then the run-up to the next major selloff is measured.</p>
+  <form class="cmd" onsubmit="submitCmd(event, 'cmdHero')">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="cmdHero" placeholder="Analyse AMZN" autocomplete="off" spellcheck="false" autofocus>
+    <button class="go">Analyse</button>
+  </form>
+  <div class="rules" id="rulesHero"></div>
+  <div class="chips-label">Try</div>
+  <div class="chips" id="examples"></div>
+  <div class="chips-label" id="recentLabel" style="display:none">Recent</div>
+  <div class="chips" id="recent"></div>
+  <div class="error-box" id="error"></div>
+</section>
+
+<section class="home-cal" id="calendar"></section>
+
+<section class="loading-view">
+  <div class="load-card">
+    <h2 id="loadTitle">Analysing…</h2>
+    <div class="sub">Pulling free data from Yahoo Finance and SEC EDGAR</div>
+    <div class="bar"><i></i></div>
+    <ul class="steps" id="steps"></ul>
+  </div>
+</section>
+
+<main class="results" id="results"></main>
+
+<script>
+/* ------------------------------------------------------------------ state */
+const $ = (s, r = document) => r.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let settings = store.get('settings', { spike: 250, drop: 20, base: 'prev' });
+const EXIT_DEFAULTS = { stopPct: 10, streakDays: 2, streakVol: 1.5, bigVol: 200, bigDrop: 10, moveStop: true, steps: [{ at: 10, to: 0 }] };
+settings.exit = { ...EXIT_DEFAULTS, ...(settings.exit || {}) };
+let exitMode = store.get('exitMode', 'peak');   // 'peak' = run-up before X% selloff · 'trade' = stop-loss + bearish exit
+const isTrade = () => exitMode === 'trade';
+// the headline number for a signal in the current mode
+const sigValue = s => isTrade() ? s.trade.returnPct : s.gainPct;
+const sigValueText = s => isTrade() ? `${fmtPct(s.trade.returnPct)} trade return (${s.trade.exitReason.toLowerCase()})` : `${fmtPct(s.gainPct)} before the selloff`;
+const REASON_CLS = { 'Stop loss': 'stop', 'Break-even stop': 'be', 'Profit stop': 'prof', 'Raised stop': 'be', 'Bearish streak': 'bear', 'Big selloff candle': 'big', 'Still open': 'open' };
+const REASONS = ['Stop loss', 'Break-even stop', 'Raised stop', 'Profit stop', 'Bearish streak', 'Big selloff candle', 'Still open'];
+const pctSigned = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%';
+let data = null, chart = null, candleSeries = null, volSeries = null, priceLines = [];
+let sortKey = 'date', sortDir = -1, selected = null, logScale = store.get('log', true);
+
+/* ------------------------------------------------------------------ formatting */
+const fmtCap = x => x == null ? '—' : x >= 1e12 ? '$' + (x / 1e12).toFixed(2) + 'T' : x >= 1e9 ? '$' + (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? '$' + (x / 1e6).toFixed(1) + 'M' : '$' + Math.round(x).toLocaleString();
+const fmtVol = x => x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? (x / 1e6).toFixed(1) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(0) + 'K' : String(x);
+const fmtPx = x => x == null ? '—' : '$' + (x < 1 ? x.toFixed(4) : x < 10 ? x.toFixed(3) : x.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const fmtPct = (x, d = 1) => x == null ? '—' : (x > 0 ? '+' : '') + x.toFixed(d) + '%';
+const fmtDate = s => s ? new Date(s + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+const durText = d => d < 60 ? d + ' days' : d < 730 ? (d / 30.4).toFixed(1) + ' months' : (d / 365.25).toFixed(1) + ' years';
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ------------------------------------------------------------------ theme */
+function applyTheme(t) { document.documentElement.dataset.theme = t; store.set('theme', t); if (data) renderChart(); }
+function toggleTheme() { applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'); }
+applyTheme(store.get('theme', 'dark'));
+
+/* ------------------------------------------------------------------ rules UI */
+function rulesHTML() {
+  return `
+  <label class="rule">Volume up ≥ <input type="number" min="0" step="10" value="${settings.spike}" data-k="spike">%</label>
+  <label class="rule">vs <select data-k="base">
+      <option value="prev" ${settings.base === 'prev' ? 'selected' : ''}>previous day</option>
+      <option value="avg10" ${settings.base === 'avg10' ? 'selected' : ''}>10-day average</option>
+      <option value="avg20" ${settings.base === 'avg20' ? 'selected' : ''}>20-day average</option>
+      <option value="avg50" ${settings.base === 'avg50' ? 'selected' : ''}>50-day average</option></select></label>
+  <label class="rule">Selloff = drop of <input type="number" min="1" max="90" step="1" value="${settings.drop}" data-k="drop">% from peak</label>`;
+}
+function bindRules(el) {
+  el.innerHTML = rulesHTML();
+  el.querySelectorAll('[data-k]').forEach(i => i.addEventListener('change', () => {
+    settings[i.dataset.k] = i.dataset.k === 'base' ? i.value : parseFloat(i.value);
+    store.set('settings', settings);
+    if (el.id === 'rulesResult' && data) run(data.ticker);
+  }));
+}
+bindRules($('#rulesHero'));
+
+/* ------------------------------------------------------------------ chips */
+function renderChips() {
+  $('#examples').innerHTML = ['AMZN', 'NVDA', 'TSLA', 'AAPL', 'META', 'PLTR'].map(t => `<button class="chip" onclick="run('${t}')">Analyse ${t}</button>`).join('');
+  const rec = store.get('recent', []);
+  $('#recentLabel').style.display = rec.length ? '' : 'none';
+  $('#recent').innerHTML = rec.map(t => `<button class="chip" onclick="run('${esc(t)}')">${esc(t)}</button>`).join('');
+}
+renderChips();
+
+/* ------------------------------------------------------------------ run */
+function submitCmd(e, id) {
+  e.preventDefault();
+  const v = $('#' + id).value.trim();
+  const m = v.match(/^(?:analy[sz]e\s+)?([A-Za-z0-9.\-^=]{1,15})$/i);
+  if (!m) { showError('Type something like "Analyse AMZN".'); return; }
+  run(m[1].toUpperCase());
+}
+function showError(msg) { const b = $('#error'); b.textContent = msg; b.style.display = msg ? 'block' : 'none'; }
+function goHome() { document.body.classList.remove('has-result', 'loading'); data = null; showError(''); renderChips(); EarnCal.render(); $('#cmdHero').focus(); }
+
+async function run(ticker) {
+  showError('');
+  document.body.classList.add('loading');
+  $('#loadTitle').textContent = `Analysing ${ticker}…`;
+  $('#steps').innerHTML = '';
+  $('#cmdTop').value = $('#cmdHero').value = 'Analyse ' + ticker;
+  try {
+    const { id } = await (await fetch('api/analyse', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticker, ...settings }) })).json();
+    let job;
+    while (true) {
+      await new Promise(r => setTimeout(r, 400));
+      job = await (await fetch('api/job/' + id)).json();
+      $('#steps').innerHTML = job.steps.map((s, i) => `<li class="${i === job.steps.length - 1 && job.status === 'running' ? 'active' : ''}"><span class="dot">${i === job.steps.length - 1 && job.status === 'running' ? '' : '✓'}</span>${esc(s)}</li>`).join('');
+      if (job.status !== 'running') break;
+    }
+    if (job.status === 'error') throw new Error(job.error);
+    data = job.result;
+    data._all = { signals: data.signals, earnings: data.earnings };
+    const rec = [ticker, ...store.get('recent', []).filter(t => t !== ticker)].slice(0, 8);
+    store.set('recent', rec);
+    document.body.classList.remove('loading');
+    document.body.classList.add('has-result');
+    renderResults();
+  } catch (err) {
+    document.body.classList.remove('loading', 'has-result');
+    data = null; renderChips();
+    const offline = err instanceof TypeError || /fetch/i.test(err.message);
+    showError(offline
+      ? 'The analysis engine is not running. Close this window and open Stock Analyser.bat again.'
+      : 'Could not analyse ' + ticker + ': ' + err.message);
+  }
+}
+
+/* ------------------------------------------------------------------ results */
+/* ------------------------------------------------------------------ period filter */
+let period = store.get('period', 'all');
+let customFrom = store.get('periodFrom', ''), customTo = store.get('periodTo', '');
+let zoomToPeriod = false;
+
+function periodBounds() {
+  const last = data.lastDate, first = data.firstDate;
+  if (period === 'custom') return { from: customFrom || first, to: customTo || last };
+  if (period === 'all') return { from: first, to: last };
+  const d = new Date(last + 'T00:00:00');
+  d.setFullYear(d.getFullYear() - parseInt(period));
+  const from = d.toISOString().slice(0, 10);
+  return { from: from < first ? first : from, to: last };
+}
+
+function summarize(sigs) {
+  const g = sigs.map(sigValue), avg = a => a.length ? a.reduce((t, x) => t + x, 0) / a.length : null;
+  const sorted = [...g].sort((a, b) => a - b), m = sorted.length;
+  const ge = sigs.filter(x => x.earnings).map(sigValue), go = sigs.filter(x => !x.earnings).map(sigValue);
+  const wins = g.filter(x => x > 0), losses = g.filter(x => x <= 0);
+  const reasons = {};
+  sigs.forEach(x => { const r = x.trade.exitReason; reasons[r] = (reasons[r] || 0) + 1; });
+  return {
+    worst: m ? sorted[0] : null, avgWin: avg(wins), avgLoss: avg(losses), wins: wins.length, reasons,
+    avgDays: avg(sigs.map(x => isTrade() ? x.trade.calendarDays : x.calendarDays)),
+    count: m, avgGain: avg(g), bestGain: m ? sorted[m - 1] : null,
+    medianGain: m ? (m % 2 ? sorted[(m - 1) / 2] : (sorted[m / 2 - 1] + sorted[m / 2]) / 2) : null,
+    hitRate: m ? Math.round(g.filter(x => x > 0).length / m * 100) : null,
+    earningsSignals: ge.length, avgGainEarnings: avg(ge), avgGainOther: avg(go),
+  };
+}
+
+function applyPeriod() {
+  const { from, to } = periodBounds();
+  data.signals = data._all.signals.filter(x => x.date >= from && x.date <= to);
+  data.earnings = data._all.earnings.filter(e => e.upcoming || (e.date >= from && e.date <= to));
+  data.summary = summarize(data.signals);
+  data.period = { from, to };
+}
+
+function setPeriod(p) {
+  period = p; store.set('period', p);
+  zoomToPeriod = true;
+  renderResults();
+}
+
+function periodHTML() {
+  const { from, to } = data.period, total = data._all.signals.length;
+  const opts = [['all', 'All'], ['20', '20Y'], ['10', '10Y'], ['5', '5Y'], ['3', '3Y'], ['1', '1Y'], ['custom', 'Custom']];
+  return `<div class="period ${period === 'custom' ? 'is-custom' : ''}" id="periodBar">
+    <span class="lbl"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Period</span>
+    <div class="seg" id="periodSeg">${opts.map(([v, l]) => `<button data-p="${v}" class="${period === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <span class="custom">From <input type="date" id="pFrom" value="${from}" min="${data.firstDate}" max="${data.lastDate}"> to <input type="date" id="pTo" value="${to}" min="${data.firstDate}" max="${data.lastDate}"></span>
+    <span class="info">${fmtDate(from)} – ${fmtDate(to)} · <b>${data.signals.length}</b> of ${total} signals</span>
+  </div>`;
+}
+
+function exitHTML() {
+  const x = settings.exit;
+  return `<div class="period exitbar ${isTrade() ? 'is-trade' : ''}" id="exitBar">
+    <span class="lbl"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5M15 12H3M21 3v18"/></svg>Exit rule</span>
+    <div class="seg" id="exitSeg">
+      <button data-m="peak" class="${!isTrade() ? 'on' : ''}">Peak before −${data.settings.dropPct}% selloff</button>
+      <button data-m="trade" class="${isTrade() ? 'on' : ''}">Stop-loss + bearish exit</button>
+    </div>
+    <span class="info">${isTrade() ? 'Exit at the first of: stop-loss, bearish streak or big selloff candle' : 'Measures the run-up to the highest high before a ' + data.settings.dropPct + '% drop'}</span>
+    <div class="inputs" id="exitInputs">
+      <span class="grp"><b>Stop-loss</b><label><input type="number" min="0.5" step="0.5" data-x="stopPct" value="${x.stopPct}">% below entry</label></span>
+      <span class="grp"><b>Bearish streak</b><label><input type="number" min="1" step="1" data-x="streakDays" value="${x.streakDays}">red days in a row,</label><label>volume ≥ <input type="number" min="0.1" step="0.1" data-x="streakVol" value="${x.streakVol}">× 20-day avg</label></span>
+      <span class="grp ${x.moveStop ? '' : 'off'}" id="mvGrp"><label title="Raise the stop once the price has actually traded up to a gain"><input type="checkbox" id="mvOn" ${x.moveStop ? 'checked' : ''}><b>Move stop</b></label>
+        <span class="mv-steps" id="mvSteps">${x.steps.map((st, k) => `<span class="mv-step" data-k="${k}">when gain reaches +<input type="number" step="0.5" data-s="at" value="${st.at}">% → stop to <input type="number" step="0.5" data-s="to" value="${st.to}">%<button title="Remove step" data-del="${k}">×</button></span>`).join('')}
+        <button class="mv-add" id="mvAdd">+ step</button></span></span>
+      <span class="grp"><b>Big selloff candle</b><label>volume +<input type="number" min="0" step="10" data-x="bigVol" value="${x.bigVol}">%</label><label>and drop ≥ <input type="number" min="0" step="0.5" data-x="bigDrop" value="${x.bigDrop}">%</label></span>
+    </div>
+  </div>`;
+}
+function bindExit() {
+  $('#exitSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.m === exitMode) return;
+    exitMode = b.dataset.m; store.set('exitMode', exitMode);
+    sortKey = 'date'; sortDir = -1;
+    renderResults();
+  });
+  const rerun = () => { store.set('settings', settings); run(data.ticker); };
+  $('#mvOn').addEventListener('change', e => { settings.exit.moveStop = e.target.checked; rerun(); });
+  $('#mvAdd').addEventListener('click', () => {
+    const last = settings.exit.steps[settings.exit.steps.length - 1];
+    settings.exit.steps.push(last ? { at: last.at + 10, to: last.at } : { at: 10, to: 0 });
+    settings.exit.moveStop = true; rerun();
+  });
+  $('#mvSteps').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+    settings.exit.steps.splice(+b.dataset.del, 1); rerun();
+  }));
+  $('#mvSteps').querySelectorAll('.mv-step input').forEach(i => i.addEventListener('change', () => {
+    const box = i.closest('.mv-step'), k = +box.dataset.k, v = parseFloat(i.value);
+    if (isNaN(v)) return;
+    const st = { ...settings.exit.steps[k], [i.dataset.s]: v };
+    box.classList.toggle('bad', !(st.to < st.at));
+    box.title = st.to < st.at ? '' : 'The new stop must be below the gain that triggers it';
+    if (!(st.to < st.at)) return;
+    settings.exit.steps[k] = st; rerun();
+  }));
+  $('#exitInputs').querySelectorAll('input[data-x]').forEach(i => i.addEventListener('change', () => {
+    const v = parseFloat(i.value);
+    if (isNaN(v)) return;
+    settings.exit[i.dataset.x] = v; store.set('settings', settings);
+    run(data.ticker);
+  }));
+}
+
+function renderResults() {
+  applyPeriod();
+  const d = data, s = d.summary;
+  const chg = d.prevClose ? (d.lastPrice / d.prevClose - 1) * 100 : null;
+  const sigs = d.signals;
+  selected = sigs.length ? sigs[sigs.length - 1] : null;
+  const best = sigs.reduce((a, b) => (!a || sigValue(b) > sigValue(a) ? b : a), null);
+  const es = Earnings.stats();
+  const baseTxt = { prev: 'the previous day', avg10: 'the 10-day average', avg20: 'the 20-day average', avg50: 'the 50-day average' }[d.settings.base] || d.settings.base;
+
+  $('#results').innerHTML = `
+  <div class="head">
+    <div class="ttl">
+      <div class="avatar">${esc(d.ticker.slice(0, 4))}</div>
+      <div><h2>${esc(d.name)}</h2><div class="meta">${esc(d.ticker)} · Daily candles · ${d.candleCount.toLocaleString()} trading days</div></div>
+    </div>
+    <div><span class="price mono">${fmtPx(d.lastPrice)}</span><span class="chg mono ${chg >= 0 ? 'pos' : 'neg'}">${fmtPct(chg, 2)}</span>
+      <div class="meta">Last close · ${fmtDate(d.lastDate)}</div></div>
+    <div class="facts">
+      <button class="fund-btn" onclick="openFundamentals('${esc(d.ticker)}')" title="Revenue, margins, cash flow, peers, scores">📊 Fundamentals</button>
+      <div class="fact"><div class="k">Market cap</div><div class="v mono">${fmtCap(d.marketCap)}</div></div>
+      <div class="fact"><div class="k">History from</div><div class="v">${fmtDate(d.firstDate)}</div></div>
+      <div class="fact"><div class="k">Next earnings</div><div class="v">${es.next ? fmtDate(es.next.date) : '—'}</div>${es.next ? `<div class="meta">${esc(es.next.timing)}${es.next.epsEst != null ? ' · EPS est. ' + Earnings.fmtEps(es.next.epsEst) : ''}</div>` : ''}</div>
+    </div>
+  </div>
+
+  ${periodHTML()}
+  ${exitHTML()}
+
+  <div class="kpis">
+    <div class="kpi"><div class="k">Signal days found</div><div class="v mono">${s.count}</div><div class="s">green + volume ≥ ${d.settings.spikePct}%</div></div>
+    ${isTrade() ? `
+    <div class="kpi"><div class="k">Average return per trade</div><div class="v mono ${s.avgGain > 0 ? 'pos' : s.avgGain < 0 ? 'neg' : ''}">${fmtPct(s.avgGain)}</div><div class="s">median ${fmtPct(s.medianGain)} · avg held ${s.avgDays == null ? '—' : durText(Math.round(s.avgDays))}</div></div>
+    <div class="kpi"><div class="k">Win rate</div><div class="v mono">${s.count ? Math.round(s.wins / s.count * 100) + '%' : '—'}</div><div class="s">${s.wins} of ${s.count} profitable · avg win ${fmtPct(s.avgWin)} · avg loss ${fmtPct(s.avgLoss)}</div></div>
+    <div class="kpi"><div class="k">How trades ended</div><div class="exits">${REASONS.filter(r => s.reasons[r]).map(r => `<span class="pill ${REASON_CLS[r]}">${r} · ${s.reasons[r]}</span>`).join(' ') || '—'}</div><div class="s">best ${fmtPct(s.bestGain)} · worst ${fmtPct(s.worst)}</div></div>` : `
+    <div class="kpi"><div class="k">Average run-up</div><div class="v mono ${s.avgGain > 0 ? 'pos' : ''}">${fmtPct(s.avgGain)}</div><div class="s">close → peak before selloff</div></div>
+    <div class="kpi"><div class="k">Median run-up</div><div class="v mono ${s.medianGain > 0 ? 'pos' : ''}">${fmtPct(s.medianGain)}</div><div class="s">the typical outcome</div></div>
+    <div class="kpi"><div class="k">Best run-up</div><div class="v mono ${s.bestGain > 0 ? 'pos' : ''}">${fmtPct(s.bestGain)}</div><div class="s">${best ? fmtDate(best.date) : '—'}</div></div>`}
+    <div class="kpi" id="hitKpi">
+      <div class="k hit">${isTrade() ? 'Returned more than' : 'Went higher than'} <label class="hit-in"><input id="hitInput" type="number" step="any" value="${hitThreshold}" aria-label="Run-up threshold in percent"><span>%</span></label></div>
+      <div class="v mono" id="hitValue"></div>
+      <div class="s" id="hitSub"></div>
+      <div class="hit-chips" id="hitChips">${[0, 10, 20, 50, 100].map(v => `<button data-v="${v}">${v}%</button>`).join('')}</div>
+    </div>
+    <div class="kpi" style="border-color:var(--earn)"><div class="k">Signals near earnings</div><div class="v mono" style="color:var(--earn)">${s.earningsSignals} <span style="font-size:15px;color:var(--muted)">of ${s.count}</span></div><div class="s">${s.earningsSignals ? `avg ${isTrade() ? 'return' : 'run-up'} ${fmtPct(s.avgGainEarnings)} vs ${fmtPct(s.avgGainOther)} others` : 'within 1 day of a report'}</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3>${esc(d.ticker)} · 1D</h3>
+      <div class="key"><span><i class="ku"></i>Signal day</span><span><i class="ke"></i>Signal near earnings</span><span><i class="kd"></i>${isTrade() ? 'Exit' : 'Selloff began (peak)'}</span><span style="color:var(--amber)">■ Spike volume</span><span><i class="kE">E</i>Earnings (green beat · red miss)</span><span><span class="star">★</span>Record quarter</span></div>
+      <span class="hint">Scroll on the chart to zoom · drag to pan · keys + / − / 0</span>
+      <div class="spacer"></div>
+      <button class="toggle-btn" id="earnToggle" onclick="Earnings.toggle()">E&nbsp;Earnings</button>
+      <div class="seg" id="rangeSeg">
+        <button data-r="365">1Y</button><button data-r="1825">5Y</button><button data-r="3650">10Y</button><button data-r="all" class="on">All</button>
+      </div>
+      <div class="seg" id="zoomSeg">
+        <button data-z="out" title="Zoom out (−)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M20 20l-3.5-3.5"/></svg></button>
+        <button data-z="in" title="Zoom in (+)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M8 11h6M11 8v6M20 20l-3.5-3.5"/></svg></button>
+        <button data-z="reset" title="Reset zoom (0)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+      </div>
+      <div class="seg" id="scaleSeg"><button data-s="lin">Linear</button><button data-s="log">Log</button></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="draw-tools" id="drawTools" onclick="Drawings.onToolbarClick(event)">
+        <button data-tool="cursor" data-tip="Cursor (Esc)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3l14 8-6 2-3 6z"/></svg></button>
+        <button data-tool="hline" data-tip="Horizontal line (Alt+H)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12h20"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg></button>
+        <button data-tool="range" data-tip="Price range (Alt+R)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16M4 20h16M12 7v10M9 10l3-3 3 3M9 14l3 3 3-3"/></svg></button>
+        <div class="sep"></div>
+        <button data-act="magnet" data-tip="Magnet: snap to open/high/low/close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4M10 3v8a2 2 0 0 0 4 0V3"/></svg></button>
+        <div class="sep"></div>
+        <button data-act="delete" data-tip="Delete selected (Del)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <button data-act="clear" data-tip="Remove all drawings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3"/></svg></button>
+      </div>
+      <div class="legend" id="legend"></div><div id="chart"></div>
+    </div>
+  </div>
+
+  <div class="card" id="storyCard">
+    <div class="card-head"><h3>Selected signal</h3><span class="hint">Click any row below or a ▲ marker on the chart</span></div>
+    <div id="story"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3>${period === 'all' ? 'All signal days' : 'Signal days in period'}</h3><span class="hint">${s.count} found</span>
+      <div class="spacer"></div>
+      <div class="rules result-rules" id="rulesResult"></div>
+      <a class="btn" href="api/csv/${encodeURIComponent(d.ticker)}">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></svg>Export CSV</a>
+    </div>
+    <div class="tbl-wrap" id="tbl"></div>
+  </div>
+
+  <div class="card" id="earnStatsCard">
+    <div class="card-head"><h3>What happens after earnings</h3><span class="hint">price 1 day and 1 week after each report${period === 'all' ? '' : ' · selected period only'}</span></div>
+    <div id="earnStats" style="padding-top:14px"></div>
+  </div>
+
+  <div class="card" id="earnCard">
+    <div class="card-head">
+      <h3>Earnings reports</h3><span class="hint">${es.count} quarterly reports${es.first ? ' since ' + fmtDate(es.first.date) : ''} · click a row to see it on the chart</span>
+      <div class="spacer"></div>
+      <div class="seg" id="earnFilter"><button data-f="all" class="on">All reports</button><button data-f="linked">With volume signal (${d.earnings.filter(e => e.signals).length})</button><button data-f="records">★ Records (${d.earnings.filter(e => e.recordRevenue || e.recordProfit || e.recordEps).length})</button></div>
+    </div>
+    ${es.count ? `<div class="estats">
+      <div class="estat"><div class="k">Beat EPS estimate</div><div class="v mono">${es.beatRate == null ? '—' : es.beatRate + '%'}</div><div class="s">of reports with an estimate</div></div>
+      <div class="estat"><div class="k">Avg move after a beat</div><div class="v mono ${es.avgBeatMove >= 0 ? 'pos' : 'neg'}">${fmtPct(es.avgBeatMove, 2)}</div><div class="s">reaction day close</div></div>
+      <div class="estat"><div class="k">Avg move after a miss</div><div class="v mono ${es.avgMissMove >= 0 ? 'pos' : 'neg'}">${fmtPct(es.avgMissMove, 2)}</div><div class="s">reaction day close</div></div>
+      <div class="estat"><div class="k">Typical size of move</div><div class="v mono">±${es.avgAbsMove == null ? '—' : es.avgAbsMove.toFixed(2) + '%'}</div><div class="s">average, up or down</div></div>
+      <div class="estat"><div class="k">Biggest reaction</div><div class="v mono ${es.biggest && es.biggest.reactionPct >= 0 ? 'pos' : 'neg'}">${es.biggest ? fmtPct(es.biggest.reactionPct, 2) : '—'}</div><div class="s">${es.biggest ? fmtDate(es.biggest.reactionDate) : ''}</div></div>
+    </div>` : ''}
+    <div class="tbl-wrap" id="earnTbl"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>How this is calculated</h3></div>
+    <div class="method">
+      <div><h4>1 · Signal day</h4><p>Daily volume is at least ${d.settings.spikePct}% higher than ${baseTxt} (≥ ${(1 + d.settings.spikePct / 100).toFixed(2)}× the volume), and the candle is green: close above open.</p></div>
+      <div><h4>2 · ${isTrade() ? 'Exit: stop-loss + bearish exit' : 'Run-up & selloff'}</h4><p>${isTrade() ? `Entry at the signal day's close. The trade exits at the first of: <b>stop-loss</b> — the intraday low touches ${d.settings.exit.stopPct}% below entry (exit at the stop, or at the open if it gaps below)${d.settings.exit.moveStop && d.settings.exit.steps.length ? `, with the stop <b>moved up</b> once the intraday high has reached ${d.settings.exit.steps.map(st => `+${st.at}% → ${pctSigned(st.to)}`).join(', ')} (from the next session)` : ''}; <b>bearish streak</b> — ${d.settings.exit.streakDays} red candles in a row, each with volume ≥ ${d.settings.exit.streakVol}× the 20-day average (exit at that close); <b>big selloff candle</b> — a red candle with volume up ${d.settings.exit.bigVol}%+ vs ${baseTxt} and a ${d.settings.exit.bigDrop}%+ drop vs the previous close (exit at that close).</p></div><div style="display:none"><p>` : ''}From the signal day's close, the program follows the highest price reached (the top of the candle wick). When price closes ${d.settings.dropPct}% below that high, the day of the high is where the major selloff began. Run-up = signal close → that high.</p></div>
+      <div><h4>3 · Market cap</h4><p>Close × shares outstanding on that date, read from the company's own 10-Q/10-K filings on SEC EDGAR, adjusted for splits. Prices from Yahoo Finance, split-adjusted like TradingView.</p></div>
+      <div><h4>4 · Earnings</h4><p>Report dates, timing and EPS estimate vs actual from Yahoo Finance; revenue and net income from the company's SEC filings. A signal is "near earnings" when it falls on the report day or 1 trading day before or after it.</p></div>
+    </div>
+  </div>`;
+
+  bindRules($('#rulesResult'));
+  bindExit();
+  $('#periodSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPeriod(b.dataset.p); });
+  const onCustom = () => {
+    const f = $('#pFrom').value, t = $('#pTo').value;
+    if (!f || !t || f > t) return;
+    customFrom = f; customTo = t; store.set('periodFrom', f); store.set('periodTo', t);
+    setPeriod('custom');
+  };
+  $('#pFrom').addEventListener('change', onCustom);
+  $('#pTo').addEventListener('change', onCustom);
+  $('#hitInput').addEventListener('input', e => { const v = parseFloat(e.target.value); if (!isNaN(v)) setHit(v, false); });
+  $('#hitChips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setHit(parseFloat(b.dataset.v), true); });
+  setHit(hitThreshold, false);
+  $('#rangeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; setRange(b.dataset.r); });
+  $('#zoomSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) zoom(b.dataset.z); });
+  $('#scaleSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; logScale = b.dataset.s === 'log'; store.set('log', logScale); applyScale(); });
+  $('#earnFilter').addEventListener('click', e => { const b = e.target.closest('button'); if (b) Earnings.setFilter(b.dataset.f); });
+  renderChart();
+  renderTable();
+  renderStory();
+  Earnings.renderTable();
+  EarningsStats.render();
+}
+
+/* ------------------------------------------------------------------ "went higher than X%" tile */
+let hitThreshold = store.get('hitThreshold', 0);
+function setHit(v, fromChip) {
+  hitThreshold = v;
+  store.set('hitThreshold', v);
+  if (fromChip) $('#hitInput').value = v;
+  const sigs = data.signals, n = sigs.filter(s => sigValue(s) > v).length;
+  const pct = sigs.length ? Math.round(n / sigs.length * 100) : null;
+  $('#hitValue').textContent = pct == null ? '—' : pct + '%';
+  $('#hitSub').textContent = !sigs.length ? 'no signals' : isTrade()
+    ? `${n} of ${sigs.length} trades returned more than ${v}%`
+    : `${n} of ${sigs.length} signals rose more than ${v}% before the selloff`;
+  document.querySelectorAll('#hitChips button').forEach(b => b.classList.toggle('on', parseFloat(b.dataset.v) === v));
+}
+
+/* ------------------------------------------------------------------ chart */
+function renderChart() {
+  const el = $('#chart'); if (!el) return;
+  if (chart) { chart.remove(); chart = null; }
+  const up = css('--up'), down = css('--down');
+  chart = LightweightCharts.createChart(el, {
+    autoSize: true,
+    layout: { background: { color: 'transparent' }, textColor: css('--text-2'), fontFamily: 'Inter', fontSize: 11 },
+    grid: { vertLines: { color: css('--grid') }, horzLines: { color: css('--grid') } },
+    rightPriceScale: { borderColor: css('--border'), scaleMargins: { top: 0.08, bottom: 0.26 } },
+    timeScale: { borderColor: css('--border'), rightOffset: 6, minBarSpacing: 0.02 },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
+  });
+  candleSeries = chart.addCandlestickSeries({ upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down, priceLineVisible: false });
+  candleSeries.setData(data.candles);
+
+  volSeries = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false });
+  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+  const sigSet = new Set(data.signals.map(s => s.date));
+  const upFade = hexA(up, .35), downFade = hexA(down, .35);
+  volSeries.setData(data.candles.map(c => ({ time: c.time, value: c.volume, color: sigSet.has(c.time) ? css('--amber') : c.close >= c.open ? upFade : downFade })));
+
+  setMarkers();
+  applyScale();
+
+  const byTime = new Map(data.candles.map((c, i) => [c.time, i]));
+  const earnOn = new Map();
+  data.earnings.forEach(e => {
+    if (e.tradingDay) earnOn.set(e.tradingDay, 'Earnings ' + e.timing.toLowerCase() + (e.surprisePct != null ? ' · surprise ' + fmtPct(e.surprisePct) : ''));
+    if (e.reactionDate && e.reactionDate !== e.tradingDay) earnOn.set(e.reactionDate, 'Earnings reaction day');
+  });
+  const legend = $('#legend');
+  const showLegend = c => {
+    if (!c) return;
+    const i = byTime.get(c.time), prev = i > 0 ? data.candles[i - 1].close : c.open;
+    const ch = (c.close / prev - 1) * 100, cls = ch >= 0 ? 'pos' : 'neg';
+    const sig = data.signals.find(s => s.date === c.time);
+    legend.innerHTML = `<span><b>${fmtDate(c.time)}</b></span>
+      <span class="mono">O <b>${fmtPx(c.open)}</b></span><span class="mono">H <b>${fmtPx(c.high)}</b></span>
+      <span class="mono">L <b>${fmtPx(c.low)}</b></span><span class="mono">C <b class="${cls}">${fmtPx(c.close)}</b></span>
+      <span class="mono ${cls}">${fmtPct(ch, 2)}</span><span class="mono">Vol <b>${fmtVol(c.volume)}</b></span>
+      ${sig ? `<span style="color:var(--amber)"><b style="color:var(--amber)">▲ Signal</b> · vol ${fmtPct(sig.volChangePct, 0)}</span>` : ''}
+      ${earnOn.has(c.time) ? `<span style="color:var(--earn)"><b style="color:var(--earn)">E</b> ${esc(earnOn.get(c.time))}</span>` : ''}`;
+  };
+  showLegend(data.candles[data.candles.length - 1]);
+  chart.subscribeCrosshairMove(p => {
+    const c = p && p.time && p.seriesData.get(candleSeries);
+    showLegend(c ? { ...c, time: p.time, volume: data.candles[byTime.get(p.time)].volume } : data.candles[data.candles.length - 1]);
+  });
+  chart.subscribeClick(p => {
+    if (!p || !p.time) return;
+    const s = data.signals.find(x => x.date === p.time);
+    if (s) selectSignal(s, false);
+  });
+  setTimeout(() => {
+    if (zoomToPeriod || !selected) {
+      if (selected) highlight(selected, false);
+      fitPrice();
+      if (period === 'all') chart.timeScale().fitContent();
+      else chart.timeScale().setVisibleRange({ from: data.period.from, to: data.period.to });
+      document.querySelectorAll('#rangeSeg button').forEach(b => b.classList.toggle('on', period === 'all' && b.dataset.r === 'all'));
+      zoomToPeriod = false;
+    } else highlight(selected);
+  }, 50);
+  Drawings.attach();
+  Earnings.attach();
+}
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+
+function setMarkers() {
+  const up = css('--up'), down = css('--down'), m = [];
+  const peaks = new Set();
+  data.signals.forEach(s => {
+    const isSel = selected && s.date === selected.date;
+    m.push({ time: s.date, position: 'belowBar', shape: 'arrowUp', color: isSel ? css('--accent') : s.earnings ? css('--earn') : up, size: isSel ? 2 : 1, text: isSel ? fmtPct(sigValue(s)) : s.earnings ? 'E' : '' });
+    if (isTrade()) {
+      const t = s.trade;
+      if (t.exitDate && (isSel || !peaks.has(t.exitDate))) {
+        peaks.add(t.exitDate);
+        m.push({ time: t.exitDate, position: 'aboveBar', shape: 'arrowDown', size: isSel ? 2 : 1,
+          color: t.exitReason === 'Bearish streak' ? css('--amber') : t.returnPct > 0 ? css('--up') : down,
+          text: isSel ? `${/stop/i.test(t.exitReason) ? 'Stop' : 'Exit'} ${fmtPct(t.returnPct)}` : '' });
+      }
+    } else if (!peaks.has(s.peakDate) && s.confirmDate) { peaks.add(s.peakDate); m.push({ time: s.peakDate, position: 'aboveBar', shape: 'arrowDown', color: down, size: 1 }); }
+  });
+  m.sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0);
+  candleSeries.setMarkers(m);
+}
+function applyScale() {
+  if (!chart) return;
+  chart.priceScale('right').applyOptions({ mode: logScale ? 1 : 0 });
+  document.querySelectorAll('#scaleSeg button').forEach(b => b.classList.toggle('on', (b.dataset.s === 'log') === logScale));
+}
+function zoom(dir) {
+  if (!chart) return;
+  const ts = chart.timeScale(), r = ts.getVisibleLogicalRange();
+  if (!r) return;
+  if (dir === 'reset') { chart.priceScale('right').applyOptions({ autoScale: true }); setRange('all'); return; }
+  const f = dir === 'in' ? 0.6 : 1 / 0.6, c = (r.from + r.to) / 2;
+  const half = Math.min(data.candles.length, Math.max(10, (r.to - r.from) * f)) / 2;
+  ts.setVisibleLogicalRange({ from: c - half, to: c + half });
+  document.querySelectorAll('#rangeSeg button').forEach(b => b.classList.remove('on'));
+}
+document.addEventListener('keydown', e => {
+  if (!chart || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey) return;
+  if (e.key === '+' || e.key === '=') zoom('in');
+  else if (e.key === '-' || e.key === '_') zoom('out');
+  else if (e.key === '0') zoom('reset');
+});
+// re-enable automatic price scaling, so after a jump the price axis fits the candles in view
+// (dragging the price axis by hand switches it off)
+function fitPrice() { if (chart) chart.priceScale('right').applyOptions({ autoScale: true }); }
+function setRange(r) {
+  fitPrice();
+  document.querySelectorAll('#rangeSeg button').forEach(b => b.classList.toggle('on', b.dataset.r === r));
+  if (r === 'all') { chart.timeScale().fitContent(); return; }
+  const to = new Date(data.lastDate), from = new Date(to - r * 864e5);
+  chart.timeScale().setVisibleRange({ from: from.toISOString().slice(0, 10), to: data.lastDate });
+}
+function highlight(s, zoom = true) {
+  priceLines.forEach(p => candleSeries.removePriceLine(p)); priceLines = [];
+  if (isTrade()) {
+    const t = s.trade;
+    priceLines.push(candleSeries.createPriceLine({ price: t.entry, color: css('--accent'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Entry' }));
+    priceLines.push(candleSeries.createPriceLine({ price: t.stopPrice, color: css('--down'), lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'Stop −' + data.settings.exit.stopPct + '%' }));
+    if (t.stopMoves && t.stopMoves.length) priceLines.push(candleSeries.createPriceLine({ price: t.finalStopPrice, color: css('--text-2'), lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: 'Stop moved ' + pctSigned(t.finalStopPct) }));
+    priceLines.push(candleSeries.createPriceLine({ price: t.exitPrice, color: t.returnPct >= 0 ? css('--up') : css('--down'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: (t.exitDate ? 'Exit ' : 'Now ') + fmtPct(t.returnPct) }));
+  } else {
+    priceLines.push(candleSeries.createPriceLine({ price: s.close, color: css('--accent'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Signal close' }));
+    priceLines.push(candleSeries.createPriceLine({ price: s.peakPrice, color: css('--down'), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Peak ' + fmtPct(s.gainPct) }));
+  }
+  setMarkers();
+  if (zoom) {
+    const a = new Date(s.date), b = new Date((isTrade() ? s.trade.exitDate : s.confirmDate) || data.lastDate);
+    const pad = Math.max(30, (b - a) / 864e5 * 0.35) * 864e5;
+    fitPrice();
+    chart.timeScale().setVisibleRange({ from: new Date(a - pad).toISOString().slice(0, 10), to: new Date(Math.min(+b + pad, +new Date(data.lastDate))).toISOString().slice(0, 10) });
+    document.querySelectorAll('#rangeSeg button').forEach(x => x.classList.remove('on'));
+  }
+}
+function selectSignal(s, scroll = true) {
+  selected = s; highlight(s); renderStory(); renderTable();
+  if (scroll) $('.card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ------------------------------------------------------------------ story */
+function renderStory() {
+  const el = $('#story');
+  if (!selected) { el.innerHTML = `<div class="empty">No signal days matched these rules. Try a lower volume threshold or a different comparison.</div>`; return; }
+  const s = selected, capChg = s.mcapSignal && s.mcapPeak ? s.mcapPeak - s.mcapSignal : null;
+  const est = s.mcapEstimated ? `<span class="est" title="Share count estimated: no filing close to this date">*</span>` : '';
+  el.innerHTML = (isTrade() ? tradeStory(s, est) : `<div class="story">
+    <div class="step">
+      <div class="lbl"><i style="background:var(--up)"></i>Signal day</div>
+      <div class="date">${fmtDate(s.date)}</div>
+      <div class="row"><span>Close</span><b class="mono">${fmtPx(s.close)}</b></div>
+      <div class="row"><span>Volume</span><b class="mono">${fmtVol(s.volume)} <span class="pos">(${fmtPct(s.volChangePct, 0)})</span></b></div>
+      <div class="row"><span>Market cap</span><b class="mono">${fmtCap(s.mcapSignal)}${est}</b></div>
+    </div>
+    <div class="arrow">
+      <div class="big mono ${s.gainPct > 0 ? 'pos' : ''}">${fmtPct(s.gainPct, 2)}</div>
+      <div class="line"></div>
+      <div class="small">${durText(s.calendarDays)} · ${s.tradingDays} sessions</div>
+    </div>
+    <div class="step">
+      <div class="lbl"><i style="background:var(--down)"></i>Selloff began (peak)</div>
+      <div class="date">${fmtDate(s.peakDate)}</div>
+      <div class="row"><span>High (top of wick)</span><b class="mono">${fmtPx(s.peakPrice)}</b></div>
+      <div class="row"><span>Market cap</span><b class="mono">${fmtCap(s.mcapPeak)}${est}</b></div>
+      <div class="row"><span>Value added</span><b class="mono ${capChg >= 0 ? 'pos' : 'neg'}">${capChg == null ? '—' : (capChg >= 0 ? '+' : '−') + fmtCap(Math.abs(capChg))}</b></div>
+    </div>
+    <div class="arrow">
+      <div class="big mono neg">−${data.settings.dropPct}%</div>
+      <div class="line"></div>
+      <div class="small">selloff threshold</div>
+    </div>
+    <div class="step">
+      <div class="lbl"><i style="background:var(--muted)"></i>Selloff confirmed</div>
+      <div class="date">${s.confirmDate ? fmtDate(s.confirmDate) : 'Not yet'}</div>
+      <div class="row"><span>Status</span><b>${s.confirmDate ? 'Closed ' + data.settings.dropPct + '% below peak' : 'Still within ' + data.settings.dropPct + '% of peak'}</b></div>
+      <div class="row"><span>Shares data</span><b style="font-weight:500">${esc(s.sharesSource)}</b></div>
+    </div>
+  </div>`) + `
+  ${s.earnings ? (() => { const e = data.earnings.find(x => x.date === s.earnings.date) || s.earnings; return `<div class="estrip">
+    <span class="t">E · ${esc(s.earnings.relation)}</span>
+    <span>Reported ${fmtDate(e.date)}, ${esc(e.timing.toLowerCase())}</span>
+    <span>EPS <b class="mono">${Earnings.fmtEps(e.epsActual)}</b> vs <b class="mono">${Earnings.fmtEps(e.epsEst)}</b> est.${e.surprisePct != null ? ` <b class="${e.surprisePct >= 0 ? 'pos' : 'neg'}">(${fmtPct(e.surprisePct)} surprise)</b>` : ''}</span>
+    ${e.revenue != null ? `<span>Revenue <b class="mono">${fmtCap(e.revenue)}</b>${e.revenueYoY != null ? ` <span class="${e.revenueYoY >= 0 ? 'pos' : 'neg'}">${fmtPct(e.revenueYoY)} YoY</span>` : ''}</span>` : ''}
+    <button class="btn" style="margin-left:auto" onclick="Earnings.show('${e.date}')">Show report on chart</button>
+  </div>`; })() : ''}`;
+}
+
+function tradeStory(s, est) {
+  const t = s.trade, x = data.settings.exit;
+  const capChg = s.mcapSignal && t.mcapExit ? t.mcapExit - s.mcapSignal : null;
+  const why = {
+    'Stop loss': `Intraday low touched the stop ${fmtPx(t.stopPrice)} (−${x.stopPct}% from entry)`,
+    'Break-even stop': `The price reached +${t.stopMoves.length ? t.stopMoves[t.stopMoves.length - 1].atPct : '?'}%, the stop moved to the entry price, and then the price came back down to it${t.exitPrice < t.finalStopPrice ? ' (gapped below it, so the exit was at the open)' : ''}`,
+    'Profit stop': `The price reached +${t.stopMoves.length ? t.stopMoves[t.stopMoves.length - 1].atPct : '?'}%, the stop moved up to ${pctSigned(t.finalStopPct)}, and then the price fell back to it${t.exitPrice < t.finalStopPrice ? ' (gapped below it, so the exit was at the open)' : ''}`,
+    'Raised stop': `The stop was raised to ${pctSigned(t.finalStopPct)} after a gain, and the price fell back to it`,
+    'Bearish streak': `${x.streakDays} red candles in a row, each with volume ≥ ${x.streakVol}× the 20-day average`,
+    'Big selloff candle': `Red candle with volume +${x.bigVol}% or more and a drop of ${x.bigDrop}% or more`,
+    'Still open': `No exit rule has triggered yet — shown at the latest close`,
+  }[t.exitReason];
+  return `<div class="story">
+    <div class="step">
+      <div class="lbl"><i style="background:var(--up)"></i>Entry · signal day</div>
+      <div class="date">${fmtDate(s.date)}</div>
+      <div class="row"><span>Entry (close)</span><b class="mono">${fmtPx(t.entry)}</b></div>
+      <div class="row"><span>Volume</span><b class="mono">${fmtVol(s.volume)} <span class="pos">(${fmtPct(s.volChangePct, 0)})</span></b></div>
+      <div class="row"><span>Market cap</span><b class="mono">${fmtCap(s.mcapSignal)}${est}</b></div>
+      <div class="row"><span>Stop-loss</span><b class="mono neg">${fmtPx(t.stopPrice)}</b></div>
+      ${(t.stopMoves || []).map(m => `<div class="row"><span>Stop → ${pctSigned(m.toPct)} on ${fmtDate(m.date)}</span><b class="mono">${fmtPx(t.entry * (1 + m.toPct / 100))}</b></div>`).join('')}
+    </div>
+    <div class="arrow">
+      <div class="big mono ${t.returnPct >= 0 ? 'pos' : 'neg'}">${fmtPct(t.returnPct, 2)}</div>
+      <div class="line"></div>
+      <div class="small">${durText(t.calendarDays)} · ${t.tradingDays} sessions</div>
+    </div>
+    <div class="step">
+      <div class="lbl"><i style="background:${t.exitReason === 'Bearish streak' ? 'var(--amber)' : t.exitReason === 'Still open' ? 'var(--accent)' : 'var(--down)'}"></i>${t.exitDate ? 'Exit' : 'Still open'}</div>
+      <div class="date">${t.exitDate ? fmtDate(t.exitDate) : fmtDate(data.lastDate)}</div>
+      <div class="row"><span>Reason</span><span class="pill ${REASON_CLS[t.exitReason]}">${t.exitReason}</span></div>
+      <div class="row"><span>${t.exitDate ? 'Exit price' : 'Last close'}</span><b class="mono">${fmtPx(t.exitPrice)}</b></div>
+      <div class="row"><span>Market cap</span><b class="mono">${fmtCap(t.mcapExit)}${est}</b></div>
+      <div class="row"><span>Value change</span><b class="mono ${capChg >= 0 ? 'pos' : 'neg'}">${capChg == null ? '—' : (capChg >= 0 ? '+' : '−') + fmtCap(Math.abs(capChg))}</b></div>
+    </div>
+    <div class="arrow">
+      <div class="big mono">${t.maxGainPct > t.returnPct ? '−' + (t.maxGainPct - t.returnPct).toFixed(1) + ' pts' : '—'}</div>
+      <div class="line"></div>
+      <div class="small">given back from the best point</div>
+    </div>
+    <div class="step">
+      <div class="lbl"><i style="background:var(--muted)"></i>Best point during trade</div>
+      <div class="date">${fmtDate(t.maxGainDate)}</div>
+      <div class="row"><span>Highest high</span><b class="mono pos">${fmtPct(t.maxGainPct, 2)}</b></div>
+      <div class="row"><span>Why it exited</span></div>
+      <div class="row"><span style="color:var(--text)">${why}</span></div>
+    </div>
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ table */
+const tradeCols = [
+  ['date', 'Signal date'], ['earnings', 'Earnings'], ['volChangePct', 'Volume spike'], ['close', 'Entry'], ['mcapSignal', 'Mkt cap'],
+  ['t.returnPct', 'Return'], ['t.exitReason', 'Exit reason'], ['t.exitDate', 'Exit date'], ['t.exitPrice', 'Exit price'],
+  ['t.maxGainPct', 'Best during trade'], ['t.calendarDays', 'Held'], ['t.mcapExit', 'Mkt cap at exit'],
+];
+const cols = [
+  ['date', 'Signal date'], ['earnings', 'Earnings'], ['volChangePct', 'Volume spike'], ['close', 'Close'], ['mcapSignal', 'Mkt cap'],
+  ['gainPct', 'Run-up to peak'], ['peakDate', 'Selloff began'], ['peakPrice', 'Peak high'], ['mcapPeak', 'Mkt cap at selloff'],
+  ['calendarDays', 'Duration'], ['confirmDate', 'Status'],
+];
+function renderTable() {
+  const el = $('#tbl'); if (!el) return;
+  if (!data.signals.length) { el.innerHTML = `<div class="empty">No signal days matched these rules.</div>`; return; }
+  const val = (r, k) => k === 'earnings' ? (r.earnings ? 1 : 0) : k.startsWith('t.') ? r.trade[k.slice(2)] : r[k];
+  const C = isTrade() ? tradeCols : cols;
+  const rows = [...data.signals].sort((a, b) => { const x = val(a, sortKey), y = val(b, sortKey); return (x === y ? 0 : x == null ? 1 : y == null ? -1 : x < y ? -1 : 1) * sortDir; });
+  const maxG = Math.max(1, ...data.signals.map(s => Math.abs(sigValue(s))));
+  el.innerHTML = `<table><thead><tr>${C.map(([k, l]) => `<th data-k="${k}">${l}${sortKey === k ? `<span class="arr">${sortDir > 0 ? '↑' : '↓'}</span>` : ''}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(s => {
+    const est = s.mcapEstimated ? `<span class="est" title="Share count estimated: no filing close to this date">*</span>` : '';
+    const t = s.trade;
+    const head = `<tr data-d="${s.date}" class="${selected && selected.date === s.date ? 'sel' : ''}">
+      <td><b>${fmtDate(s.date)}</b></td>
+      <td>${s.earnings ? `<span class="epill linked" title="Earnings ${fmtDate(s.earnings.date)}, ${esc(s.earnings.timing.toLowerCase())}">E · ${esc(s.earnings.relation.replace('On earnings day', 'Same day').replace(' earnings', ''))}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="mono pos">${fmtPct(s.volChangePct, 0)}</td>
+      <td class="mono">${fmtPx(s.close)}</td>
+      <td class="mono">${fmtCap(s.mcapSignal)}${est}</td>`;
+    if (isTrade()) return head + `
+      <td><div class="gain-cell"><span class="mono ${t.returnPct >= 0 ? 'pos' : 'neg'}" style="font-weight:600">${fmtPct(t.returnPct, 2)}</span><div class="gbar"><i class="${t.returnPct < 0 ? 'neg' : ''}" style="width:${Math.abs(t.returnPct) / maxG * 100}%"></i></div></div></td>
+      <td><span class="pill ${REASON_CLS[t.exitReason]}">${t.exitReason}</span></td>
+      <td>${t.exitDate ? fmtDate(t.exitDate) : '<span class="muted">—</span>'}</td>
+      <td class="mono">${fmtPx(t.exitPrice)}</td>
+      <td class="mono pos">${fmtPct(t.maxGainPct, 1)}</td>
+      <td>${durText(t.calendarDays)}</td>
+      <td class="mono">${fmtCap(t.mcapExit)}${est}</td>
+    </tr>`;
+    return `<tr data-d="${s.date}" class="${selected && selected.date === s.date ? 'sel' : ''}">
+      <td><b>${fmtDate(s.date)}</b></td>
+      <td>${s.earnings ? `<span class="epill linked" title="Earnings ${fmtDate(s.earnings.date)}, ${esc(s.earnings.timing.toLowerCase())}">E · ${esc(s.earnings.relation.replace('On earnings day', 'Same day').replace(' earnings', ''))}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="mono pos">${fmtPct(s.volChangePct, 0)}</td>
+      <td class="mono">${fmtPx(s.close)}</td>
+      <td class="mono">${fmtCap(s.mcapSignal)}${est}</td>
+      <td><div class="gain-cell"><span class="mono ${s.gainPct > 0 ? 'pos' : ''}" style="font-weight:600">${fmtPct(s.gainPct, 2)}</span><div class="gbar"><i style="width:${Math.max(0, s.gainPct) / maxG * 100}%"></i></div></div></td>
+      <td>${fmtDate(s.peakDate)}</td>
+      <td class="mono">${fmtPx(s.peakPrice)}</td>
+      <td class="mono">${fmtCap(s.mcapPeak)}${est}</td>
+      <td>${durText(s.calendarDays)}</td>
+      <td>${s.confirmDate ? `<span class="pill ok">−${data.settings.dropPct}% on ${fmtDate(s.confirmDate)}</span>` : `<span class="pill run">Still running</span>`}</td>
+    </tr>`; }).join('')}</tbody></table>`;
+  el.querySelectorAll('th').forEach(th => th.onclick = () => { const k = th.dataset.k; sortDir = sortKey === k ? -sortDir : -1; sortKey = k; renderTable(); });
+  el.querySelectorAll('tbody tr').forEach(tr => tr.onclick = () => selectSignal(data.signals.find(s => s.date === tr.dataset.d)));
+}
+
+/* ------------------------------------------------------------------ link with the Statements Reader (parent page) */
+const EMBED = window.parent !== window;
+if (EMBED) document.documentElement.classList.add('embed');
+function openFundamentals(t) {
+  if (EMBED) window.parent.postMessage({ type: 'fundamentals', ticker: t }, location.origin);
+  else location.href = '/?t=' + encodeURIComponent(t);
+}
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== 'price') return;
+  const t = String(e.data.ticker || '').toUpperCase();
+  if (t && (!data || data.ticker !== t)) run(t);
+});
+{ const t = new URLSearchParams(location.search).get('t'); if (t) setTimeout(() => run(t.toUpperCase()), 0); }
+</script>
+<script src="calendar.js"></script>
+<script>EarnCal.render();</script>
+</body>
+</html>

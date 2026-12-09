@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css?v=13">
+<link rel="stylesheet" href="/static/desk.css?v=13">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body class="desk">
+
+<header class="topbar">
+  <button class="rail-toggle" id="railToggle" title="Expand menu" aria-label="Expand menu">›</button>
+  <a class="logo" href="#/home"><span class="mark">◆</span><span class="word">Market Desk</span></a>
+  <div class="tsearch">
+    <span>⌕</span>
+    <input id="gsearch" placeholder="Search stocks, politicians…" autocomplete="off" spellcheck="false">
+    <div class="sresults" id="sresults" hidden></div>
+  </div>
+  <button class="icon" id="bell" title="Alerts">🔔<i class="dot" id="bellDot" hidden></i></button>
+  <button class="icon" id="openSettings" title="Settings">⚙</button>
+  <div class="alerts" id="alerts" hidden></div>
+</header>
+
+<nav class="rail" id="rail" aria-label="Sections">
+  <a href="#/home" data-r="home"><b>📰</b><span>Home</span></a>
+  <a href="#/stocks" data-r="stocks"><b>📊</b><span>Stocks</span></a>
+  <a href="#/insiders" data-r="insiders"><b>🕴</b><span>Insiders</span></a>
+  <a href="#/congress" data-r="congress"><b>🏛</b><span>Congress</span></a>
+  <a href="#/metals" data-r="metals"><b>🥇</b><span>Metals</span></a>
+  <a href="#/signals" data-r="signals"><b>📈</b><span>Signals</span></a>
+  <a href="#/reports" data-r="reports"><b>📄</b><span>Reports</span></a>
+  <div style="flex:1"></div>
+  <a href="#/help" data-r="help"><b>?</b><span>Help</span></a>
+</nav>
+
+<main class="view" id="view">
+  <section class="page" id="p-home"></section>
+  <section class="page" id="p-stocks" hidden></section>
+  <section class="page" id="p-stock" hidden></section>
+  <section class="page" id="p-insiders" hidden></section>
+  <section class="page" id="p-congress" hidden></section>
+  <section class="page" id="p-metals" hidden></section>
+  <section class="page" id="p-help" hidden></section>
+  <section class="page page-flush" id="p-signals" hidden><iframe id="stockFrame" class="stockframe" title="Price signals and earnings"></iframe></section>
+
+  <section class="page" id="p-reports" hidden>
+    <div class="kicker">Reports</div>
+    <h1 class="serif">Read a financial report</h1>
+    <p class="lede">Drop a 10-Q, 10-K, annual or interim report (PDF or SEC .htm), or type any ticker. You get a research note, a DCF valuation you can adjust, return drivers, capital allocation, peers, cash flow, scores and the AI's good / bad.</p>
+    <div class="reports-grid">
+      <form id="form" class="card">
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".pdf,.htm,.html,.txt" hidden>
+          <span id="dropText"><b>Drop report here</b><br><small>PDF or SEC .htm (10-Q, 10-K, annual report)</small></span>
+        </label>
+        <div class="or">or just a ticker</div>
+        <input id="ticker" placeholder="Search company or ticker: Samsung, SKHY, AMZN" list="tickerList" autocomplete="off">
+        <datalist id="tickerList"></datalist>
+        <details>
+          <summary>Competitors (optional)</summary>
+          <input id="peers" placeholder="Tickers: WMT, MSFT, GOOGL — blank = auto">
+          <label class="small">Peer reports (for private / EU companies)
+            <input type="file" id="peerFiles" accept=".pdf,.htm,.html,.txt" multiple>
+          </label>
+        </details>
+        <button type="submit" id="go">Analyze</button>
+        <div id="status" class="status"></div>
+      </form>
+      <div class="card">
+        <div class="histHead" id="histHead" role="button" aria-expanded="false" tabindex="0"><span class="arr">▸</span> History <span class="cnt" id="histCnt"></span></div>
+        <ul id="history" class="history collapsed"></ul>
+      </div>
+    </div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="reportMount"></div>
+  </section>
+</main>
+
+<div id="dashHome" hidden><div id="dash" hidden></div></div>
+
+<dialog id="settings">
+  <form method="dialog" id="settingsForm">
+    <h2>Settings</h2>
+    <label>Gemini API key (free)
+      <input id="sKey" type="password" placeholder="paste key — leave blank to keep current">
+      <small id="sKeyHint"></small>
+      <small>Get one free at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a></small>
+    </label>
+    <label>Gemini model (blank = auto)
+      <input id="sModel" placeholder="auto">
+    </label>
+    <label>OpenDART API key (optional, free, Korean companies: 5-year quarterly history)
+      <input id="sDart" type="password" placeholder="paste key — leave blank to keep current">
+      <small id="sDartHint"></small>
+      <small>Register at <a href="https://opendart.fss.or.kr" target="_blank" rel="noopener">opendart.fss.or.kr</a> (인증키 신청)</small>
+    </label>
+    <label>SEC contact (name + email, SEC requires it)
+      <input id="sUA">
+    </label>
+    <div class="row">
+      <button value="cancel" class="ghost">Cancel</button>
+      <button id="saveSettings" value="default">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<button class="chat-fab" id="chatFab" title="Ask about this company">💬 Ask</button>
+<section class="chat" id="chat" hidden aria-label="Ask about the analysis">
+  <header>🤖 Analyst chat <small id="chatCtx" class="small"></small></header>
+  <div class="msgs" id="msgs"><div class="m a">Ask me anything about the company on screen: numbers, growth, competitors, risks.</div></div>
+  <div class="sugg" id="sugg">
+    <button type="button">Why is free cash flow negative?</button>
+    <button type="button">Biggest risk?</button>
+    <button type="button">How does it compare to peers?</button>
+  </div>
+  <form id="chatForm"><input id="chatIn" placeholder="Type a question…" autocomplete="off"><button>Send</button></form>
+</section>
+
+<script src="/static/app.js?v=13"></script>
+<script src="/static/deep.js?v=13"></script>
+<script src="/static/desk.js?v=13"></script>
+</body>
+</html>
