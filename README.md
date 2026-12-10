@@ -5,7 +5,7 @@ A web app that turns public filings into an analyst-style view of a company: rea
 capital allocation, peer comparison and health scores. Around it: a scored stock screener, SEC insider trades,
 U.S. House members' trades, metals and a price-signal tool. Free data sources only.
 
-**Live demo:** https://market-desk-l6tu.onrender.com (read-only snapshot; the free server sleeps when idle, the first load can take about a minute)
+**Live site:** https://belzabubas11.github.io/market-desk/ (public edition: ~6,000 US companies, prices, scores and news rebuilt every hour by GitHub Actions)
 
 ## What it does
 
@@ -17,7 +17,7 @@ U.S. House members' trades, metals and a price-signal tool. Free data sources on
 | **Return drivers** | DuPont breakdown (net margin × asset turnover × leverage = ROE) and ROIC vs the cost of capital, by year |
 | **Capital allocation & earnings quality** | Uses of operating cash (CapEx, buybacks, dividends), FCF ÷ net income, Sloan accruals ratio, dilution, R&D and CapEx intensity |
 | **Health scores** | Piotroski F-score, Altman Z-score, a 5-pillar grade, a 100-point "Desk score" |
-| **Screener** | About 900 US, European, UK and Canadian companies scored on quality, growth, cash, stability, valuation, ownership and dividends; filters for smart money, theme and region |
+| **Screener** | Every NYSE / Nasdaq company filing with the SEC (~6,000, including small caps) in the public edition; about 900 US, European, UK and Canadian companies in the local app, scored on quality, growth, cash, stability, valuation, ownership and dividends; filters for smart money, theme and region |
 | **Insider trades** | Every SEC Form 4 open-market buy and sell, parsed from EDGAR daily indexes. Prices are checked against market closes: filer typos (e.g. $203 entered for $0.203) are corrected or dropped, and multi-fund filings are merged |
 | **Congress trades** | U.S. House Periodic Transaction Reports, parsed from the official PDFs; a page per member |
 | **Home** | A daily "front page" about your watchlist, written by Gemini from real prices, news, earnings dates and insider activity |
@@ -27,7 +27,8 @@ U.S. House members' trades, metals and a price-signal tool. Free data sources on
 - **Backend:** Python, FastAPI. Statement normalisation from SEC XBRL company facts (`app/edgar.py`), analysis pipeline (`app/analysis.py`), scoring (`app/score.py`), SEC Form 4 and House PTR parsers (`app/smartmoney.py`), screener (`app/screener.py`), Gemini calls with structured JSON output and model fallback (`app/ai.py`).
 - **Frontend:** plain JavaScript and Chart.js, no build step. Hash router (`static/desk.js`), report renderer (`static/app.js`), valuation and quality analysis computed in the browser (`static/deep.js`).
 - **Data handling:** caches with stale-copy fallback when a source rate-limits, throttled background jobs (SEC fair-access ≤ 10 requests/s), a price sanity check on filed insider prices.
-- **Public demo mode** (`MD_DEMO=1`): read-only, ships a data snapshot, no background crawling, keys only from the host's environment, AI calls rationed per visitor.
+- **Public edition (no server):** a scheduled GitHub Actions job (`.github/workflows/public-site.yml`) runs `tools/public/build_fund.py` (SEC XBRL *frames* API: one call returns a line item for every filer, so ~80 calls cover all companies) and `tools/public/build_site.py` (Yahoo bulk prices, Desk Score, news, insider and House feeds), then publishes static JSON + the same front end to GitHub Pages. `static/public.js` answers the app's `/api/*` calls from those files; each visitor's watchlist stays in their own browser.
+- **Light / dark theme:** `static/theme-light.css`, switch with ◐.
 
 ## Methods (summary)
 
@@ -48,12 +49,14 @@ The full list is in the *Methodology & sources* panel at the end of every report
 
 Mac/Linux: `python -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/uvicorn app.main:app --port 8790`.
 
-## Deploy the public demo (free)
+## Publish the public edition (free)
 
-1. Refresh the data snapshot: `.venv\Scripts\python.exe tools\make_snapshot.py` (writes `snapshot/`, never your keys).
-2. Push the repository to GitHub (`data/` is git-ignored).
-3. On [Render](https://render.com): New → Blueprint → pick the repo. `render.yaml` sets up a free Docker web service with `MD_DEMO=1`.
-4. Optional environment values: `MD_REPO_URL` (the source link in the demo banner), `GEMINI_API_KEY` (turns AI on, rate-limited), `SEC_USER_AGENT`.
+1. Push the repository to GitHub (`data/`, your keys and saved reports are git-ignored).
+2. Repository → Settings → Pages → Source: **GitHub Actions**.
+3. Settings → Secrets and variables → Actions → new secret `SEC_USER_AGENT` = `Your Name your@email` (SEC requires a contact).
+4. Actions → *public-site* → Run workflow. After that it runs every hour by itself.
+
+Sample reports shown in the public edition are the files in `samples/reports/`.
 
 ## Data sources (all free)
 
@@ -67,7 +70,8 @@ Mac/Linux: `python -m venv .venv && .venv/bin/pip install -r requirements.txt &&
 
 ## Limits
 
-- Yahoo data is unofficial and rate-limited; non-US history is short (~5 quarters, 4 years).
+- Yahoo data is unofficial and rate-limited; non-US history is short (~5 quarters, 4 years). If Yahoo blocks the GitHub runner, the public edition keeps the last good prices and shows their date.
+- Public edition: scores use the last two fiscal years from SEC filings (not trailing quarters); companies with missing XBRL items are marked *partial*. New AI reports and price signals need the local app.
 - Senate trades are not included (the Senate site requires accepting its terms first).
 - The DCF ignores stock-based compensation, leases and future dilution; banks and insurers are not valued by DCF.
 - AI text can be wrong. Scores are screening heuristics.

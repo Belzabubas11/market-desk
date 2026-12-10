@@ -1,0 +1,41 @@
+/* Light theme: same brand (navy / cyan / green), on white. Active when <html class="light">. */
+html.light {
+  color-scheme: light;
+  --page: #f4f7f9; --surface: #ffffff; --surface-solid: #ffffff; --surface-2: #eef3f6; --paper: #ffffff;
+  --ink: #0b1b2b; --ink-2: #3d5468; --muted: #6b8194;
+  --grid: rgba(11, 27, 43, 0.06); --axis: rgba(11, 27, 43, 0.16); --border: rgba(11, 27, 43, 0.10); --rule: rgba(11, 27, 43, 0.12);
+  --s1: #0891b2; --s2: #7c3aed; --s3: #059669; --s4: #d97706; --s5: #db2777; --s6: #2563eb; --s7: #0d9488; --s8: #e11d48;
+  --good: #059669; --good-text: #047857; --warning: #b45309; --serious: #c2410c; --critical: #e11d48; --gold: #b45309;
+  --accent: #0e7490; --accent-2: #059669;
+  --glow: 0 1px 2px rgba(11, 27, 43, 0.06), 0 4px 16px rgba(11, 27, 43, 0.06);
+}
+html.light body, html.light body.desk { background: var(--page); color: var(--ink); }
+html.light .topbar, html.light .appbar { background: rgba(255, 255, 255, 0.94); }
+html.light .rail { background: #ffffff; }
+html.light .side { background: #ffffff; }
+html.light .rail a.on, html.light .histHead:hover, html.light .history li:hover, html.light .history li.on { background: rgba(14, 116, 144, 0.08); }
+html.light .masthead { background: none; color: var(--ink); -webkit-text-fill-color: var(--ink); }
+html.light .lead-p, html.light .news-item, html.light .summary-text, html.light .verdict-line { color: var(--ink); }
+html.light input { background: #ffffff; color: var(--ink); }
+html.light button { background: linear-gradient(90deg, #0e7490, #059669); color: #ffffff; box-shadow: none; }
+html.light button:hover:not(:disabled) { box-shadow: 0 2px 10px rgba(14, 116, 144, 0.25); }
+html.light button.ghost, html.light .btn2, html.light button.icon, html.light .rail-toggle { background: transparent; color: var(--ink-2); }
+html.light .seg button, html.light .chat .sugg button, html.light .chip { background: #eef3f6; color: var(--ink-2); }
+html.light .seg button.on { background: var(--accent); color: #fff; box-shadow: none; }
+html.light .chips2 button { background: #ffffff; color: var(--ink-2); box-shadow: none; }
+html.light .chips2 button.on { background: rgba(14, 116, 144, 0.10); color: var(--accent); box-shadow: none; }
+html.light .gr, html.light .chat .m.a { background: #eef3f6; }
+html.light .chat { background: #ffffff; box-shadow: 0 20px 60px rgba(11, 27, 43, 0.18); }
+html.light .chat .m.u { background: linear-gradient(90deg, #0e7490, #047857); color: #fff; }
+html.light .tile .v, html.light .big { text-shadow: none; }
+html.light .star.on { text-shadow: none; }
+html.light .logo .mark, html.light .byline .mark, html.light .avatar { color: #ffffff; box-shadow: none; }
+html.light .note { background: linear-gradient(180deg, rgba(14, 116, 144, 0.05), transparent 60%), #ffffff; }
+html.light .panel, html.light .tile, html.light .card, html.light .pcard, html.light .note { box-shadow: var(--glow); }
+html.light ::-webkit-scrollbar-thumb { background: #c9d6df; }
+html.light ::selection { background: rgba(14, 116, 144, 0.2); }
+html.light .price-btn { background: rgba(14, 116, 144, 0.08); }
+html.light body::before, html.light body::after { display: none; }
+.themebtn { font-size: 15px; }
+
+html.light .desk *, html.light body.desk * { text-shadow: none !important; }

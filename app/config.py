@@ -7,7 +7,7 @@ from pathlib import Path
 DEMO = os.environ.get("MD_DEMO") == "1"
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
+DATA = Path(os.environ["MD_DATA"]) if os.environ.get("MD_DATA") else ROOT / "data"  # MD_DATA: the public-site builder's own folder
 CACHE = DATA / "cache"
 UPLOADS = DATA / "uploads"
 ANALYSES = DATA / "analyses"

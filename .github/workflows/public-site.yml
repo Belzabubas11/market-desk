@@ -1,0 +1,92 @@
+# Builds the public edition (GitHub Pages) every hour from free sources: SEC EDGAR + Yahoo Finance.
+# Needs one repository secret: SEC_USER_AGENT = "Your Name your@email" (SEC asks every tool to identify itself).
+name: public-site
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # every hour at :17 (on the hour GitHub is busiest and delays scheduled runs)
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Re-download a full year of prices"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write   # only used to keep this schedule switched on (GitHub pauses idle schedules after 60 days)
+
+concurrency:
+  group: public-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Restore data cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/cache
+            build/data
+          key: public-${{ github.run_id }}
+          restore-keys: public-
+
+      - name: Pick what to refresh
+        id: plan
+        run: |
+          H=$(date -u +%H)
+          # SEC numbers + insider / House feeds once a day (06 UTC), or when missing
+          if [ ! -f build/data/fund.json ] || [ "$H" = "06" ]; then echo "daily=1" >> "$GITHUB_OUTPUT"; fi
+          # full price year once a week (Sunday 06 UTC), when missing, or on request
+          if [ ! -f build/cache/px.json ] || [ "$(date -u +%u)$H" = "706" ] || [ "${{ inputs.full }}" = "true" ]; then echo "full=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: SEC fundamentals (daily)
+        if: steps.plan.outputs.daily == '1'
+        run: python tools/public/build_fund.py build/data build/cache
+
+      - name: Prices, scores, news
+        run: python tools/public/build_site.py build/site build/cache ${{ steps.plan.outputs.full == '1' && '--full' || '' }} ${{ steps.plan.outputs.daily == '1' && '--daily' || '' }}
+
+      - name: Save data cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/cache
+            build/data
+          key: public-${{ github.run_id }}
+
+      - run: python tools/public/assemble.py build/site
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Keep the hourly schedule alive
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%d%H)" = "0106" ]; then gh workflow enable public-site.yml --repo "${{ github.repository }}" || true; fi

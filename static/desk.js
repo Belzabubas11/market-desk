@@ -39,7 +39,7 @@
   let DEMO = null;
   const demoNote = (msg) => { const n = document.createElement("div"); n.className = "toast"; n.textContent = msg; document.body.appendChild(n); setTimeout(() => n.remove(), 4200); };
   const saveWL = async (list) => {
-    if (DEMO?.demo) { demoNote("Public demo: the watchlist is fixed. Run Market Desk on your own PC to choose your names."); return WL; } WL = await api("/api/watchlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tickers: list }) }); C.home = null; return WL; };
+    if (DEMO?.demo && !DEMO.public) { demoNote("Public demo: the watchlist is fixed. Run Market Desk on your own PC to choose your names."); return WL; } WL = await api("/api/watchlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tickers: list }) }); C.home = null; return WL; };
   const toggleWL = async (t) => saveWL(WL.includes(t) ? WL.filter((x) => x !== t) : [...WL, t]);
 
   /* ---------- router ---------- */
@@ -299,14 +299,14 @@
             <div><div class="label">52-week range</div><div class="v" style="font-size:17px;padding-top:7px">${px(c.low52, ccy)} – ${px(c.high52, ccy)}</div></div></div></div>
         <div class="sp-actions"><button class="btn2 ${tracked ? "on" : ""}" id="trackBtn">${tracked ? "✓ In my names" : "+ Add to my names"}</button>
           <button class="btn2" data-go="#/signals/${encodeURIComponent(t)}">📈 Price signals</button>
-          <button class="btn2" id="refreshCard" title="Fetch fresh data">↻ Refresh</button></div>
+          ${window.MD_PUBLIC ? "" : `<button class="btn2" id="refreshCard" title="Fetch fresh data">↻ Refresh</button>`}</div>
       </div>
 
       <div class="scorebox"><div class="bigscore" style="color:${scol(s.score)}">${s.score ?? "—"}<small>Desk score · ${esc(s.band)}</small></div>
         <div><div class="strip">${stripItem("profit", "Profit")}${stripItem("cash", "Cash")}${stripItem("stable", "Stable")}${stripItem("value", "Value")}${stripItem("moat", s.bank ? "ROE" : "Moat")}</div>
           <div class="small2" style="margin-top:8px">Each scored out of 100. <a class="lnk" href="#score-breakdown" onclick="document.getElementById('score-breakdown').scrollIntoView({behavior:'smooth'});return false">Full breakdown ↓</a></div></div></div>
       <div class="verdict-line">${esc(s.summary)}</div>
-      <div class="asof">Data as of ${esc(c.as_of)}${c.flow ? ` · latest quarter ${fdate(c.flow.period_end)}` : ""}${c.earnings_date ? ` · next earnings ${fdate(c.earnings_date)}` : ""}</div>
+      <div class="asof">Data as of ${esc(c.as_of)}${c.flow ? ` · ${c.flow.annual ? "fiscal year to" : "latest quarter"} ${fdate(c.flow.period_end)}` : ""}${c.data && c.data !== "full" ? ` · <span title="Some line items are missing in this company's SEC filings">partial SEC data</span>` : ""}${c.earnings_date ? ` · next earnings ${fdate(c.earnings_date)}` : ""}</div>
       <div class="sp-facts" style="margin-top:18px;gap:30px">
         <div><div class="label">Exchange</div><div style="font-weight:600;margin-top:4px">${esc(c.exchange || "—")}</div></div>
         <div><div class="label">Short interest</div><div style="font-weight:600;margin-top:4px">${c.short_pct_float != null ? pc(c.short_pct_float, 1, false) + " of float" : "—"} ${c.short_pct_float > 0.1 ? '<span class="down">· heavily shorted</span>' : c.short_pct_float > 0.05 ? '<span style="color:var(--warning)">· notable</span>' : ""}</div></div>
@@ -324,7 +324,7 @@
       <div class="metric-grid" id="metrics">${metricsHTML(c, null)}</div>
 
       <h3 class="sect">Where every dollar went</h3>
-      <div class="small2" style="margin-bottom:8px">Latest quarter${c.flow ? " to " + fdate(c.flow.period_end) : ""}, in ${esc(c.financial_currency || ccy)}.</div>
+      <div class="small2" style="margin-bottom:8px">${c.flow?.annual ? "Last fiscal year" : "Latest quarter"}${c.flow ? " to " + fdate(c.flow.period_end) : ""}, in ${esc(c.financial_currency || ccy)}.</div>
       <div class="flowbox">${sankeySVG(c.flow)}</div>
 
       <h3 class="sect">Insider buying / selling</h3>${insiderBlock(c)}
@@ -339,7 +339,7 @@
       <div class="deep-wrap" id="deep"></div>
       <p class="small2" style="margin-top:30px">Not investment advice. Figures: Yahoo Finance (prices, statements, ownership), SEC EDGAR (Form 4), U.S. House Clerk (PTR filings).</p>`;
     $("#trackBtn").onclick = async () => { await toggleWL(t); C.paper = null; pageStock(t); };
-    $("#refreshCard").onclick = async () => { delete C.cards[t]; C.cards[t] = await api(`/api/card/${encodeURIComponent(t)}?fresh=true`); pageStock(t); };
+    $("#refreshCard") && ($("#refreshCard").onclick = async () => { delete C.cards[t]; C.cards[t] = await api(`/api/card/${encodeURIComponent(t)}?fresh=true`); pageStock(t); });
     $("#readMore") && ($("#readMore").onclick = () => ($("#summaryText").textContent = c.summary));
     drawInsiderChart(c);
     loadDeep(t, c);
@@ -500,7 +500,7 @@
     const presets = [["top", "🏆 Top rated"], ["value", "💰 Best value"], ["profit", "📈 Most profitable"], ["big", "🏦 Biggest"], ["div", "💵 Dividend payers"], ["mine", "⭐ My names"]];
     el.innerHTML = `<div class="kicker">Stocks</div><h1 class="serif">Every company, scored</h1>
       <p class="lede">Somebody hands you a ticker. Is it worth your evening? Each company gets a Desk score out of 100 from its accounts: margins, growth, cash, debt and the price you pay.</p>
-      ${st.running ? `<div class="small2">${esc(st.msg)} · ${st.done}/${st.total}</div><div class="progress"><i style="width:${st.total ? (st.done / st.total) * 100 : 3}%"></i></div>` : `<div class="small2">${esc(st.msg || "")}${st.updated ? " · updated " + esc(st.updated) : ""} <a class="lnk" id="rescore">Refresh scores</a></div>`}
+      ${st.running ? `<div class="small2">${esc(st.msg)} · ${st.done}/${st.total}</div><div class="progress"><i style="width:${st.total ? (st.done / st.total) * 100 : 3}%"></i></div>` : `<div class="small2">${esc(st.msg || "")}${st.updated ? " · updated " + esc(st.updated) : ""}${window.MD_PUBLIC ? " · refreshes every hour" : ' <a class="lnk" id="rescore">Refresh scores</a>'}</div>`}
       <div class="chips2" style="margin-top:14px">${presets.map(([k, l]) => `<button data-preset="${k}" class="${SF.preset === k ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="filters">
         <div class="smart"><b>👥 Smart money</b><div class="small2">Stocks the people closest to the business are backing: executives buying their own shares, or firms where insiders hold a big stake.</div>
@@ -648,6 +648,10 @@
   /* ======================= SIGNALS (merged Stock Analyser) ======================= */
   function pageSignals(t) {
     const f = $("#stockFrame");
+    if (window.MD_PUBLIC) {
+      $("#p-signals").innerHTML = `<div class="kicker">Signals</div><h1 class="serif">Price signals</h1><p class="lede">The indicator engine runs in Python, so it needs the full app on your own PC. The public edition shows prices, scores, insiders and reports; see the source code to run everything.</p>`;
+      return;
+    }
     if (!f.src) f.src = "/stock/" + (t ? "?t=" + encodeURIComponent(t) : "");
     else if (t) f.contentWindow.postMessage({ type: "price", ticker: t }, location.origin);
   }
@@ -745,7 +749,7 @@
       document.body.classList.add("demo");
       const b = document.createElement("div");
       b.className = "demobar";
-      b.innerHTML = `<b>Live demo</b> · read-only · market data snapshot of ${esc(d.snapshot || "recent date")}${d.ai ? " · AI questions limited per visitor" : " · AI features off (saved reports shown)"} <a href="#" id="srcLink" target="_blank" rel="noopener">· source code</a>`;
+      b.innerHTML = d.public ? `<b>Public edition</b> · ${(d.companies || 0).toLocaleString()} US companies · prices, scores and news refresh every hour (last ${esc(d.snapshot || "")}) · your watchlist stays in this browser <a href="#" id="srcLink" target="_blank" rel="noopener">· source code</a>` : `<b>Live demo</b> · read-only · market data snapshot of ${esc(d.snapshot || "recent date")}${d.ai ? " · AI questions limited per visitor" : " · AI features off (saved reports shown)"} <a href="#" id="srcLink" target="_blank" rel="noopener">· source code</a>`;
       $("#view").prepend(b);
       if (d.repo) $("#srcLink").href = d.repo; else $("#srcLink").remove();
     }

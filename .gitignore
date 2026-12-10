@@ -7,3 +7,4 @@ stock_analyser/cache/
 stock_analyser/research/
 *.log
 .env
+build/

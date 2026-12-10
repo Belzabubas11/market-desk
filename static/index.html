@@ -6,8 +6,10 @@
 <title>Market Desk</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/styles.css?v=14">
-<link rel="stylesheet" href="/static/desk.css?v=14">
+<link rel="stylesheet" href="/static/styles.css?v=15">
+<link rel="stylesheet" href="/static/desk.css?v=15">
+<link rel="stylesheet" href="/static/theme-light.css?v=15">
+<script>if (localStorage.getItem("md_theme") !== "dark") document.documentElement.classList.add("light");</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body class="desk">
@@ -21,6 +23,7 @@
     <div class="sresults" id="sresults" hidden></div>
   </div>
   <button class="icon" id="bell" title="Alerts">🔔<i class="dot" id="bellDot" hidden></i></button>
+  <button class="icon themebtn" id="themeBtn" title="Light / dark" aria-label="Switch light or dark theme" onclick="localStorage.setItem('md_theme', document.documentElement.classList.contains('light') ? 'dark' : 'light'); location.reload()">◐</button>
   <button class="icon" id="openSettings" title="Settings">⚙</button>
   <div class="alerts" id="alerts" hidden></div>
 </header>
@@ -120,8 +123,8 @@
   <form id="chatForm"><input id="chatIn" placeholder="Type a question…" autocomplete="off"><button>Send</button></form>
 </section>
 
-<script src="/static/app.js?v=14"></script>
-<script src="/static/deep.js?v=14"></script>
-<script src="/static/desk.js?v=14"></script>
+<script src="/static/app.js?v=15"></script>
+<script src="/static/deep.js?v=15"></script>
+<script src="/static/desk.js?v=15"></script>
 </body>
 </html>
