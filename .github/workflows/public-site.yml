@@ -90,3 +90,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$(date -u +%d%H)" = "0106" ]; then gh workflow enable public-site.yml --repo "${{ github.repository }}" || true; fi
+
+  # GitHub's cron is best-effort and often skips hours on free accounts, so each run queues the next one
+  # (a workflow_dispatch from GITHUB_TOKEN is allowed to start a new run). The cron above stays as a backup.
+  next:
+    needs: build
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Wait until the next :17 and start the next build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ME: ${{ github.run_id }}
+        run: |
+          others() { gh run list --repo "$REPO" --workflow public-site.yml --limit 20 --json databaseId,status \
+                       --jq "[.[] | select(.databaseId != $ME and (.status == \"in_progress\" or .status == \"queued\" or .status == \"waiting\" or .status == \"pending\"))] | length"; }
+          if [ "$(others)" != "0" ]; then echo "another run is active: it carries the chain"; exit 0; fi
+          m=$((10#$(date -u +%M)))
+          s=$(( ((77 - m) % 60) * 60 ))
+          [ "$s" -lt 900 ] && s=$((s + 3600))   # under 15 min away: skip to the following hour
+          echo "sleeping $s s"; sleep "$s"
+          if [ "$(others)" != "0" ]; then echo "another run started meanwhile: stop this chain"; exit 0; fi
+          gh workflow run public-site.yml --repo "$REPO" --ref main
